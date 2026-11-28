@@ -43,29 +43,8 @@ jobs:
           for p in (Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")):
               if p.is_file():
                   src = p.read_text()
-                  src, count = re.subn(r'(?m)^(\s*compileSdk(?:Version)?\s*)(?:=\s*)?(?:flutter\.compileSdkVersion|\d+)\s*
-        run: rm -f test/widget_test.dart
-
-      - name: Resolve dependencies
-        run: flutter pub get
-
-      - name: Analyze Dart source
-        run: flutter analyze --no-fatal-infos
-
-      - name: Run automated tests
-        run: flutter test --reporter expanded
-
-      - name: Build Android debug APK
-        run: flutter build apk --debug
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: SleepTracker-Android-debug
-          path: build/app/outputs/flutter-apk/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
-, lambda m: m.group(1).rstrip() + (" = 37" if p.suffix == ".kts" else " 37"), src)
+                  pattern = r'(?m)^([ \t]*)compileSdk(?:Version)?[ \t]*(?:=[ \t]*)?(?:flutter\.compileSdkVersion|\d+)[ \t]*$'
+                  src, count = re.subn(pattern, lambda m: m.group(1) + ("compileSdk = 37" if p.suffix == ".kts" else "compileSdkVersion 37"), src)
                   if count != 1:
                       raise SystemExit(f"Expected one compileSdk setting in {p}, found {count}")
                   p.write_text(src)
