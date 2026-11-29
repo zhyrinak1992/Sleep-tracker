@@ -3,7 +3,7 @@ name: iOS unsigned IPA (AltStore)
 on:
   # Build a fresh iOS artifact when app code or dependencies change.
   push:
-    branches: [main]
+    branches: [main, test/android-emulator-windows11]
     paths:
       - 'lib/**'
       - 'assets/**'

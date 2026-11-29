@@ -18,9 +18,11 @@ import '../../theme/app_theme.dart';
 import '../../widgets/section_card.dart';
 import '../../widgets/storage_warning_banner.dart';
 import 'home_environment_card.dart';
+import 'moonrise_backdrop.dart';
 
 class NightSessionScreen extends StatefulWidget {
-  const NightSessionScreen({super.key, required this.database, required this.session});
+  const NightSessionScreen({super.key, required this.database, required this.session, this.animateEntrance = true});
+  final bool animateEntrance;
   final SleepDatabase database;
   final SleepSession session;
   @override
@@ -110,12 +112,9 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
   Widget build(BuildContext context) {
     final elapsed = _now.difference(widget.session.startedAt);
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(gradient: LinearGradient(
-          begin: Alignment.topCenter, end: Alignment.bottomCenter,
-          colors: [Color(0xFF121E3C), Color(0xFF091528), Color(0xFF071222)],
-        )),
-        child: SafeArea(child: ListView(
+      body: Stack(fit: StackFit.expand, children: [
+        MoonriseBackdrop(night: true, animateEntrance: widget.animateEntrance),
+        SafeArea(child: MoonriseControls(animateEntrance: widget.animateEntrance, child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 30),
           children: [
             Align(alignment: Alignment.centerLeft, child: IconButton(
@@ -124,20 +123,18 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
               tooltip: 'Свернуть ночной экран',
             )),
             const SizedBox(height: 10),
-            const _Moonrise(),
-            const SizedBox(height: 16),
             const Center(child: Text('Ночное наблюдение', style: TextStyle(
-              letterSpacing: 1, fontSize: 18, color: Color(0xFFB9B0E9), fontWeight: FontWeight.w700))),
+              letterSpacing: -.4, fontSize: 29, color: Color(0xFFFAF8FF), fontWeight: FontWeight.w700))),
             const SizedBox(height: 8),
             const Center(child: Text('Пусть эта ночь будет\nспокойной', textAlign: TextAlign.center,
               style: TextStyle(fontSize: 25, height: 1.25, fontWeight: FontWeight.w600))),
-            const SizedBox(height: 28),
+            SizedBox(height: (MediaQuery.sizeOf(context).height * .17).clamp(100.0, 150.0).toDouble()),
             Container(
-              padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+              padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 20),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(32),
                 gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-                  colors: [Color(0xFF1D3457), Color(0xFF10243D), Color(0xFF17213D)]),
+                  colors: [Color(0x5E2A3655), Color(0x6B0E1833)]),
                 border: Border.all(color: const Color(0xFF9B8DE0).withValues(alpha: .45)),
                 boxShadow: [BoxShadow(color: const Color(0xFF8D83D5).withValues(alpha: .16), blurRadius: 38, spreadRadius: 2)],
               ),
@@ -151,11 +148,7 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
                   SizedBox(width: 8),
                   Text('Ночная сессия продолжается', style: TextStyle(color: AppTheme.teal, fontSize: 12)),
                 ]),
-                const SizedBox(height: 22),
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: List.generate(25, (i) =>
-                  Container(margin: const EdgeInsets.symmetric(horizontal: 2), width: 3, height: 10 + ((i * 17) % 25).toDouble(),
-                    decoration: BoxDecoration(color: i % 3 == 0 ? const Color(0xFFB5A4F5) : AppTheme.teal, borderRadius: BorderRadius.circular(4))))),
-                const SizedBox(height: 22),
+                const SizedBox(height: 12),
                 Divider(color: Colors.white.withValues(alpha: .12)),
                 Row(children: [
                   Expanded(child: _NightMetric(label: 'Начало', value: DateFormat('HH:mm').format(widget.session.startedAt))),
@@ -204,72 +197,17 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
               onPressed: _finishing ? null : _finish,
               icon: const Icon(Icons.wb_sunny_outlined),
               label: Text(_finishing ? 'Сохраняем ночь…' : 'Я проснулась'),
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF59D8C5), foregroundColor: const Color(0xFF082033),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFBAA8FA), foregroundColor: const Color(0xFF201A3D),
                 padding: const EdgeInsets.symmetric(vertical: 18), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
             )),
             const SizedBox(height: 12),
             const Text('Фазы сна и физиологические показатели появятся при наличии данных Apple Health.',
               textAlign: TextAlign.center, style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.4)),
           ],
-        )),
-      ),
+        ))),
+      ]),
     );
   }
-}
-
-class _Moonrise extends StatelessWidget {
-  const _Moonrise();
-
-  @override
-  Widget build(BuildContext context) {
-    final still = MediaQuery.disableAnimationsOf(context);
-    return ExcludeSemantics(
-      child: RepaintBoundary(
-        child: TweenAnimationBuilder<double>(
-          tween: Tween<double>(begin: still ? 1.0 : 0.0, end: 1.0),
-          duration: still ? Duration.zero : const Duration(milliseconds: 1900),
-          curve: Curves.easeOutCubic,
-          builder: (context, progress, _) => CustomPaint(
-            size: const Size(double.infinity, 100),
-            painter: _MoonrisePainter(still ? 1 : progress),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MoonrisePainter extends CustomPainter {
-  const _MoonrisePainter(this.progress);
-  final double progress;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, 72 - 28 * progress);
-    final halo = Rect.fromCircle(center: center, radius: 51);
-    canvas.drawOval(halo, Paint()..shader = const RadialGradient(
-      colors: [Color(0x708C83FA), Color(0x008C83FA)],
-    ).createShader(halo));
-
-    final disc = Rect.fromCircle(center: center, radius: 24);
-    final shadow = Rect.fromCircle(center: center.translate(10, -7), radius: 23);
-    final crescent = Path.combine(PathOperation.difference,
-      Path()..addOval(disc), Path()..addOval(shadow));
-    canvas.drawPath(crescent, Paint()..shader = const LinearGradient(
-      begin: Alignment.topRight, end: Alignment.bottomLeft,
-      colors: [Color(0xFFFFEDD3), Color(0xFFD1C3FF)],
-    ).createShader(disc));
-
-    const stars = [Offset(-77, 16), Offset(-49, -18), Offset(49, -16), Offset(71, 7)];
-    for (final offset in stars) {
-      final point = Offset(size.width / 2, 49) + offset;
-      canvas.drawCircle(point, 1.5, Paint()..color =
-          const Color(0xFFE1DBFF).withValues(alpha: .18 + .64 * progress));
-    }
-  }
-
-  @override
-  bool shouldRepaint(_MoonrisePainter oldDelegate) => oldDelegate.progress != progress;
 }
 
 class _NightMetric extends StatelessWidget {
@@ -537,6 +475,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _returnToNight() async {
+    final session = _open;
+    if (session == null || !mounted) return;
+    final completed = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => NightSessionScreen(database: widget.database, session: session, animateEntrance: false),
+      fullscreenDialog: true,
+    ));
+    await _refresh();
+    if (completed == true) await _offerMorningReport(session.id);
+  }
+
   Future<void> _toggleAudioPause(bool isPaused) async {
     try {
       if (isPaused) {
@@ -711,177 +660,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               },
             ),
           ],
-          Container(
-            height: 390,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(32),
-              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                colors: [Color(0xFF19183F), Color(0xFF111532), Color(0xFF0A102A)]),
-              border: Border.all(color: const Color(0xFF8170B5).withValues(alpha: .28)),
-              boxShadow: [BoxShadow(color: const Color(0xFF8E67C9).withValues(alpha: .13), blurRadius: 32, spreadRadius: 1)],
-            ),
-            child: Stack(
-              children: [
-                Positioned.fill(child: ClipRRect(
-                  borderRadius: BorderRadius.circular(32),
-                  child: CustomPaint(painter: _PremiumSleepPainter()),
-                )),
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(26, 26, 26, 24),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const SizedBox(height: 2),
-                        Container(
-                          width: 66, height: 66,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: const Color(0xFFB58DEB).withValues(alpha: .12),
-                            border: Border.all(color: const Color(0xFFE6C8FF).withValues(alpha: .4)),
-                            boxShadow: [BoxShadow(color: const Color(0xFFB78BF3).withValues(alpha: .18), blurRadius: 22)],
-                          ),
-                          child: const Icon(Icons.bedtime_rounded, size: 31, color: Color(0xFFE8C7FF)),
-                        ),
-                        const SizedBox(height: 15),
-                        Text(_open == null ? 'Готовы ко сну?' : 'Ночная запись идёт',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700,
-                            letterSpacing: .1, color: Colors.white)),
-                        const SizedBox(height: 8),
-                        Text(_open == null
-                            ? 'Запустите наблюдение, чтобы отслеживать ваш сон'
-                            : 'Начало: ${DateFormat('HH:mm').format(_open!.startedAt)}',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Color(0xFFC8BEDF), fontSize: 13, height: 1.45)),
-                        const SizedBox(height: 24),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 58,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(30),
-                              gradient: const LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight,
-                                colors: [Color(0xFFE6B9F5), Color(0xFFB78AF0), Color(0xFF8E82E9)]),
-                              boxShadow: [BoxShadow(color: const Color(0xFFC18CF3).withValues(alpha: .32),
-                                blurRadius: 24, offset: const Offset(0, 7))],
-                            ),
-                            child: FilledButton.icon(
-                              onPressed: _loading ? null : _toggleSession,
-                              icon: Icon(_open == null ? Icons.bedtime_rounded : Icons.stop_rounded, size: 24),
-                              label: Text(_open == null ? 'Ложусь спать' : 'Завершить запись'),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                                disabledBackgroundColor: Colors.transparent,
-                                shadowColor: Colors.transparent,
-                                foregroundColor: const Color(0xFF211638),
-                                shape: const StadiumBorder(),
-                                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: .2),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (_open == null && (now.hour == 23 && now.minute >= 55 || now.hour >= 0 && now.hour < 6)) ...[
-            const SizedBox(height: 10),
-            Center(child: TextButton(
-              onPressed: () async { await NotificationService.instance.cancelNextMidnightAttempt(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ближайшая проверка отменена. Последующие проверки останутся активными.'))); },
-              child: const Text('Я ещё не сплю — пропустить ближайший запуск'),
-            )),
-          ],
-          const SizedBox(height: 16),
-          Center(
-            child: Text(
-              _open == null ? 'Ночная сессия не начата' :
-                'Начало: ${DateFormat('HH:mm').format(_open!.startedAt)}',
-              style: const TextStyle(color: AppTheme.muted),
-            ),
-          ),
-          if (_open != null) ...[
-            const SizedBox(height: 18),
-            ValueListenableBuilder<bool>(
-              valueListenable: AudioObservationService.instance.observing,
-              builder: (context, observing, _) => ValueListenableBuilder<bool>(
-                valueListenable: AudioObservationService.instance.paused,
-                builder: (context, paused, _) => Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(24),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF163B52), Color(0xFF0D2036)],
-                    ),
-                    border: Border.all(color: AppTheme.teal.withValues(alpha: .35)),
-                    boxShadow: [BoxShadow(
-                      color: AppTheme.teal.withValues(alpha: .08),
-                      blurRadius: 24,
-                      spreadRadius: 1,
-                    )],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(children: [
-                        Container(
-                          width: 42, height: 42,
-                          decoration: BoxDecoration(
-                            color: AppTheme.teal.withValues(alpha: .12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            observing && !paused ? Icons.graphic_eq_rounded : Icons.mic_off_outlined,
-                            color: AppTheme.teal,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('НОЧНОЕ НАБЛЮДЕНИЕ',
-                              style: TextStyle(fontSize: 11, letterSpacing: 1.5,
-                                color: AppTheme.muted, fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 3),
-                            Text(
-                              !observing ? 'Аудио не активно' : paused ? 'Аудио на паузе' : 'Аудионаблюдение активно',
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                            ),
-                          ],
-                        )),
-                        if (observing && !paused)
-                          const Icon(Icons.circle, size: 10, color: AppTheme.teal),
-                      ]),
-                      const SizedBox(height: 14),
-                      Text(
-                        observing
-                          ? (paused ? 'Микрофон временно приостановлен.' : 'Сохраняются отдельные звуковые события. Тихие промежутки не записываются.')
-                          : 'Проверь разрешение на микрофон. Ночная сессия остаётся активной.',
-                        style: const TextStyle(color: AppTheme.muted, height: 1.4, fontSize: 12),
-                      ),
-                      if (observing || paused) ...[
-                        const SizedBox(height: 14),
-                        SizedBox(width: double.infinity, child: OutlinedButton.icon(
-                          onPressed: () => _toggleAudioPause(paused),
-                          icon: Icon(paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
-                          label: Text(paused ? 'Возобновить аудио' : 'Приостановить аудио'),
-                        )),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 28),
-          const Text('Последняя запись', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          const Text('Последняя ночь', style: TextStyle(fontSize: 29, letterSpacing: -.6, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           SectionCard(
+            translucent: true,
             child: _loading
               ? const Center(child: CircularProgressIndicator())
               : _latest == null
@@ -959,8 +741,164 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               label: const Text('Заполнить утренний отчёт'),
             )),
           ],
+          const SizedBox(height: 16),
+          Container(
+            constraints: const BoxConstraints(minHeight: 160),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(32),
+              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                colors: [Color(0x5E2A3655), Color(0x6B0E1833)]),
+              border: Border.all(color: const Color(0xFF8170B5).withValues(alpha: .28)),
+              boxShadow: [BoxShadow(color: const Color(0xFF8E67C9).withValues(alpha: .13), blurRadius: 32, spreadRadius: 1)],
+            ),
+            child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(26, 26, 26, 24),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const SizedBox(height: 2),
+                        Text(_open == null ? 'Готовы ко сну?' : 'Ночная запись идёт',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700,
+                            letterSpacing: .1, color: Colors.white)),
+                        const SizedBox(height: 8),
+                        Text(_open == null
+                            ? 'Запустите наблюдение, чтобы отслеживать ваш сон'
+                            : 'Начало: ${DateFormat('HH:mm').format(_open!.startedAt)}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Color(0xFFC8BEDF), fontSize: 13, height: 1.45)),
+                        const SizedBox(height: 24),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 58,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(30),
+                              gradient: const LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight,
+                                colors: [Color(0xFFEEE1FF), Color(0xFFBAA8FA), Color(0xFFA29CE9)]),
+                              boxShadow: [BoxShadow(color: const Color(0xFFC18CF3).withValues(alpha: .32),
+                                blurRadius: 24, offset: const Offset(0, 7))],
+                            ),
+                            child: FilledButton.icon(
+                              onPressed: _loading ? null : _toggleSession,
+                              icon: Icon(_open == null ? Icons.bed_outlined : Icons.stop_rounded, size: 24),
+                              label: Text(_open == null ? 'Ложусь спать' : 'Завершить запись'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.transparent,
+                                disabledBackgroundColor: Colors.transparent,
+                                shadowColor: Colors.transparent,
+                                foregroundColor: const Color(0xFF211638),
+                                shape: const StadiumBorder(),
+                                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: .2),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+            ),
+          ),
+          if (_open == null && (now.hour == 23 && now.minute >= 55 || now.hour >= 0 && now.hour < 6)) ...[
+            const SizedBox(height: 10),
+            Center(child: TextButton(
+              onPressed: () async { await NotificationService.instance.cancelNextMidnightAttempt(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ближайшая проверка отменена. Последующие проверки останутся активными.'))); },
+              child: const Text('Я ещё не сплю — пропустить ближайший запуск'),
+            )),
+          ],
+          const SizedBox(height: 16),
+          Center(
+            child: Text(
+              _open == null ? 'Ночная сессия не начата' :
+                'Начало: ${DateFormat('HH:mm').format(_open!.startedAt)}',
+              style: const TextStyle(color: AppTheme.muted),
+            ),
+          ),
+          if (_open != null) ...[
+            const SizedBox(height: 12),
+            SizedBox(width: double.infinity, child: OutlinedButton.icon(
+              onPressed: _loading ? null : _returnToNight,
+              icon: const Icon(Icons.open_in_full_rounded),
+              label: const Text('Вернуться к наблюдению'),
+            )),
+            const SizedBox(height: 18),
+            ValueListenableBuilder<bool>(
+              valueListenable: AudioObservationService.instance.observing,
+              builder: (context, observing, _) => ValueListenableBuilder<bool>(
+                valueListenable: AudioObservationService.instance.paused,
+                builder: (context, paused, _) => Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(24),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xA0163B52), Color(0xA00D2036)],
+                    ),
+                    border: Border.all(color: AppTheme.teal.withValues(alpha: .35)),
+                    boxShadow: [BoxShadow(
+                      color: AppTheme.teal.withValues(alpha: .08),
+                      blurRadius: 24,
+                      spreadRadius: 1,
+                    )],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Container(
+                          width: 42, height: 42,
+                          decoration: BoxDecoration(
+                            color: AppTheme.teal.withValues(alpha: .12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            observing && !paused ? Icons.graphic_eq_rounded : Icons.mic_off_outlined,
+                            color: AppTheme.teal,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('НОЧНОЕ НАБЛЮДЕНИЕ',
+                              style: TextStyle(fontSize: 11, letterSpacing: 1.5,
+                                color: AppTheme.muted, fontWeight: FontWeight.bold)),
+                            const SizedBox(height: 3),
+                            Text(
+                              !observing ? 'Аудио не активно' : paused ? 'Аудио на паузе' : 'Аудионаблюдение активно',
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        )),
+                        if (observing && !paused)
+                          const Icon(Icons.circle, size: 10, color: AppTheme.teal),
+                      ]),
+                      const SizedBox(height: 14),
+                      Text(
+                        observing
+                          ? (paused ? 'Микрофон временно приостановлен.' : 'Сохраняются отдельные звуковые события. Тихие промежутки не записываются.')
+                          : 'Проверь разрешение на микрофон. Ночная сессия остаётся активной.',
+                        style: const TextStyle(color: AppTheme.muted, height: 1.4, fontSize: 12),
+                      ),
+                      if (observing || paused) ...[
+                        const SizedBox(height: 14),
+                        SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                          onPressed: () => _toggleAudioPause(paused),
+                          icon: Icon(paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
+                          label: Text(paused ? 'Возобновить аудио' : 'Приостановить аудио'),
+                        )),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           const SectionCard(
+            translucent: true,
             child: Row(children: [
               Icon(Icons.info_outline, color: AppTheme.teal),
               SizedBox(width: 12),
@@ -992,78 +930,3 @@ class _LatestSleepFact extends StatelessWidget {
     ],
   );
 }
-
-class _PremiumSleepPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height * .49);
-    final radius = size.width * .39;
-
-    // Subtle star field.
-    final stars = <Offset>[
-      Offset(size.width * .10, size.height * .12), Offset(size.width * .82, size.height * .13),
-      Offset(size.width * .91, size.height * .31), Offset(size.width * .13, size.height * .42),
-      Offset(size.width * .76, size.height * .56), Offset(size.width * .23, size.height * .68),
-      Offset(size.width * .88, size.height * .79), Offset(size.width * .54, size.height * .09),
-    ];
-    for (var i = 0; i < stars.length; i++) {
-      final p = stars[i];
-      canvas.drawCircle(p, i % 3 == 0 ? 2.0 : 1.2,
-        Paint()..color = const Color(0xFFDCC8FF).withValues(alpha: i % 2 == 0 ? .8 : .45));
-    }
-
-    // Large soft halo and refined circular arc.
-    final circleRect = Rect.fromCircle(center: center, radius: radius);
-    final halo = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 9
-      ..color = const Color(0xFFB88AF0).withValues(alpha: .12)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 17);
-    canvas.drawCircle(center, radius, halo);
-
-    final track = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.2
-      ..strokeCap = StrokeCap.round
-      ..color = const Color(0xFF8873B8).withValues(alpha: .36);
-    canvas.drawArc(circleRect, -2.25, 4.95, false, track);
-
-    final arc = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.4
-      ..strokeCap = StrokeCap.round
-      ..shader = const SweepGradient(
-        startAngle: -1.1,
-        endAngle: 5.1,
-        colors: [Color(0xFF9B7AF0), Color(0xFFE5B6F4), Color(0xFFFFD0C2), Color(0xFF9B7AF0)],
-      ).createShader(circleRect);
-    canvas.drawArc(circleRect, -2.15, 3.25, false, arc);
-
-    // Crescent moon in the upper-right corner.
-    final moon = Offset(size.width * .79, size.height * .19);
-    canvas.drawCircle(moon, 23, Paint()
-      ..color = const Color(0xFFFFCFAE).withValues(alpha: .22)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16));
-    canvas.drawCircle(moon, 17, Paint()..color = const Color(0xFFFFD9AE));
-    canvas.drawCircle(moon.translate(8, -5), 16, Paint()..color = const Color(0xFF19183F));
-
-    // Low, layered cloud silhouettes keep the composition quiet.
-    final cloudPaint = Paint()..shader = const LinearGradient(
-      begin: Alignment.topCenter, end: Alignment.bottomCenter,
-      colors: [Color(0xFF8E79B4), Color(0xFF3B365F), Color(0x00171638)],
-    ).createShader(Rect.fromLTWH(0, size.height * .70, size.width, size.height * .30));
-    final path = Path()
-      ..moveTo(0, size.height * .82)
-      ..cubicTo(size.width * .10, size.height * .70, size.width * .18, size.height * .74, size.width * .28, size.height * .82)
-      ..cubicTo(size.width * .38, size.height * .69, size.width * .49, size.height * .73, size.width * .57, size.height * .82)
-      ..cubicTo(size.width * .68, size.height * .69, size.width * .83, size.height * .72, size.width, size.height * .81)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(path, cloudPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-

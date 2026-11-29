@@ -7,6 +7,7 @@ import 'data/climate_polling_policy.dart';
 import 'data/sleep_database.dart';
 import 'data/yandex_smart_home_service.dart';
 import 'features/home/home_screen.dart';
+import 'features/home/moonrise_backdrop.dart';
 import 'features/diary/diary_screen.dart';
 import 'features/analysis/analysis_screen.dart';
 import 'features/health/health_screen.dart';
@@ -247,6 +248,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
 
     return Scaffold(
+      extendBody: _index == 0,
       body: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -260,15 +262,17 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             stops: [0, 0.55, 1],
           ),
         ),
-        child: SafeArea(
-          child: IndexedStack(index: _index, children: pages),
-        ),
+        child: Stack(fit: StackFit.expand, children: [
+          if (_index == 0) const MoonriseBackdrop(),
+          SafeArea(child: IndexedStack(index: _index, children: pages)),
+        ]),
       ),
       bottomNavigationBar: NavigationBar(
+        backgroundColor: _index == 0 ? const Color(0xB30A1029) : null,
         selectedIndex: _index,
         onDestinationSelected: (value) => setState(() => _index = value),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.nightlight_round), label: 'Главная'),
+          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Главная'),
           NavigationDestination(icon: Icon(Icons.insights_outlined), label: 'Анализ'),
           NavigationDestination(icon: Icon(Icons.calendar_month_outlined), label: 'Дневник'),
           NavigationDestination(icon: Icon(Icons.sticky_note_2_outlined), label: 'Заметки'),

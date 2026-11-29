@@ -6,10 +6,12 @@ class SectionCard extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(18),
+    this.translucent = false,
   });
 
   final Widget child;
   final EdgeInsets padding;
+  final bool translucent;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -19,10 +21,10 @@ class SectionCard extends StatelessWidget {
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [
-          Theme.of(context).colorScheme.surface.withValues(alpha: 0.98),
-          const Color(0xFF111630),
-        ],
+        colors: translucent
+            ? const [Color(0x5E2A3655), Color(0x6B0E1833)]
+            : [Theme.of(context).colorScheme.surface.withValues(alpha: 0.98),
+                const Color(0xFF111630)],
       ),
       borderRadius: BorderRadius.circular(24),
       border: Border.all(

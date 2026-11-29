@@ -1,7 +1,7 @@
 name: sleep_tracker
 description: Локальный трекер сна для iPhone.
 publish_to: "none"
-version: 0.23.0+24
+version: 0.23.1+25
 
 environment:
   sdk: ">=3.12.0 <4.0.0"
@@ -52,3 +52,6 @@ flutter:
   assets:
     - assets/fonts/NotoSans-Regular.ttf
     - assets/fonts/NotoSans-Bold.ttf
+    - assets/moonrise/lake-still.webp
+    - assets/moonrise/lake-motion.webp
+    - assets/moonrise/moon.webp
