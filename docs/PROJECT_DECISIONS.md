@@ -109,3 +109,7 @@
 ## 29.11.2026 — CI: совместимость Java API для уведомлений Android
 
 Run 46242796827: SDK 37 установлен, анализ и все 332 теста прошли; сборка APK остановилась на :app:checkDebugAarMetadata (flutter_local_notifications требует core library desugaring). В Android CI добавлено включение desugaring в генерируемом Gradle-файле приложения и зависимость desugar_jdk_libs:2.1.4 согласно инструкции flutter_local_notifications 19.5.0. Существующие зависимости, Java target, исходники приложения, HealthKit, версия и main не изменены. Результат новой сборки и проверка на эмуляторе ещё не подтверждены.
+
+## 29.11.2026 — CI: минимальный Android SDK для health 14
+
+Run 46243800295: установка SDK 37, настройка desugaring, анализ и 332 теста успешны; сборка остановилась на :app:processDebugMainManifest, поскольку сгенерированный Android-проект имеет minSdk 24, а health требует 26. Исправление ограничено тестовым workflow: устанавливается minSdk не ниже 26 (Android 8.0), существующее большее числовое значение сохраняется. Manifest override не применяется, health/HealthKit и исходники iOS не изменены. Результат новой APK-сборки ещё не подтверждён.
