@@ -125,7 +125,7 @@ class _HomeEnvironmentCardState extends State<HomeEnvironmentCard> with WidgetsB
       if (mounted) {
         setState(() {
           _outsideTemperature = value is num && value.toDouble().isFinite ? value.toDouble() : null;
-          _weatherUpdated = measured!.toLocal();
+          _weatherUpdated = measured.toLocal();
           _weatherStatus = '$source · Open-Meteo';
         });
         widget.onWeatherChanged?.call(weatherAtmosphereForCode(code));
