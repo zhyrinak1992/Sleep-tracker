@@ -30,7 +30,7 @@ String yandexOAuthErrorMessage(int status, String? code, String? description) {
     'unauthorized_client' => 'Яндекс не разрешает авторизацию этого приложения.',
     'invalid_request' => 'Яндекс отклонил параметры запроса.',
     'invalid_grant' => 'Код или токен подтверждения недействителен.',
-    'bad_verification_code' => 'Проверьте семизначный код подтверждения Яндекса.',
+    'bad_verification_code' => 'Проверьте полный код подтверждения Яндекса.',
     'access_denied' => 'Доступ не разрешён.',
     'expired_token' => 'Время подтверждения истекло.',
     _ => 'Ошибка авторизации Яндекса.',
@@ -72,6 +72,14 @@ class YandexSensorDevice {
 }
 
 const yandexVerificationRedirect = 'https://oauth.yandex.ru/verification_code';
+
+/// The authorization code is opaque: it is not the numeric device-flow code.
+/// Keep its original case and punctuation; only trim surrounding whitespace.
+bool isYandexAuthorizationCodeValid(String input) {
+  final code = input.trim();
+  return code.isNotEmpty && code.length <= 4096 &&
+      RegExp(r'^[\x21-\x7E]+$').hasMatch(code);
+}
 
 String newYandexPkceVerifier() {
   final random = Random.secure();
@@ -204,8 +212,8 @@ class YandexSmartHomeService {
 
   Future<void> completeCodeAuthorization(YandexCodeAuthorization authorization, String code) async {
     final trimmed = code.trim();
-    if (!RegExp(r'^\d{7}$').hasMatch(trimmed)) {
-      throw const YandexSmartHomeException('Введите семизначный код, показанный Яндексом.');
+    if (!isYandexAuthorizationCodeValid(trimmed)) {
+      throw const YandexSmartHomeException('Вставьте полный код подтверждения с сайта Яндекса без пробелов.');
     }
     // The provider independently enforces the confirmation code lifetime.
     final response = await _client.post(

@@ -2,6 +2,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sleep_tracker/data/yandex_smart_home_service.dart';
 
 void main() {
+  test('authorization codes accept opaque alphanumeric strings and punctuation', () {
+    for (final value in ['Abc2xY9LongExample', '1234567', '  abc123XYZ  ', 'Abc-._~+/=9']) {
+      expect(isYandexAuthorizationCodeValid(value), isTrue);
+    }
+    for (final value in ['', '   ', 'abc 123', 'abc\n123', 'a' * 4097, 'код']) {
+      expect(isYandexAuthorizationCodeValid(value), isFalse);
+    }
+    final body = yandexCodeExchangeBody(clientId: 'test', deviceId: 'test-device',
+      code: 'Abc2xY9LongExample', verifier: 'verifier');
+    expect(body['code'], 'Abc2xY9LongExample');
+  });
+
+
   test('PKCE S256 matches RFC 7636 and generates fresh verifiers', () async {
     expect(await yandexPkceChallenge('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'),
       'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');

@@ -99,7 +99,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Откройте Яндекс, выберите нужный аккаунт и разрешите только просмотр устройств. Яндекс покажет одноразовый семизначный код. Вернитесь сюда и введите его.'),
+                const Text('Откройте Яндекс, выберите нужный аккаунт и разрешите только просмотр устройств. Яндекс покажет одноразовый код подтверждения. Скопируйте его целиком, вернитесь сюда и вставьте код.'),
                 const SizedBox(height: 12),
                 OutlinedButton(
                   onPressed: () async {
@@ -117,7 +117,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 12),
                 TextField(
-                  keyboardType: TextInputType.number,
+                  keyboardType: TextInputType.visiblePassword,
+                  textCapitalization: TextCapitalization.none,
                   autocorrect: false,
                   enableSuggestions: false,
                   obscureText: true,
@@ -131,7 +132,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             actions: [
               TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Отмена')),
               FilledButton(
-                onPressed: RegExp(r'^\d{7}$').hasMatch(enteredCode)
+                onPressed: isYandexAuthorizationCodeValid(enteredCode)
                     ? () => Navigator.pop(dialogContext, enteredCode) : null,
                 child: const Text('Подключить'),
               ),
