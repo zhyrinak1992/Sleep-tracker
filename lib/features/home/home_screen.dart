@@ -124,10 +124,10 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
               tooltip: 'Свернуть ночной экран',
             )),
             const SizedBox(height: 10),
-            const Icon(Icons.nights_stay_rounded, size: 68, color: Color(0xFFC3B5FF)),
+            const _Moonrise(),
             const SizedBox(height: 16),
-            const Center(child: Text('ДОБРОЙ НОЧИ', style: TextStyle(
-              letterSpacing: 4, fontSize: 12, color: Color(0xFFB9B0E9), fontWeight: FontWeight.w700))),
+            const Center(child: Text('Ночное наблюдение', style: TextStyle(
+              letterSpacing: 1, fontSize: 18, color: Color(0xFFB9B0E9), fontWeight: FontWeight.w700))),
             const SizedBox(height: 8),
             const Center(child: Text('Пусть эта ночь будет\nспокойной', textAlign: TextAlign.center,
               style: TextStyle(fontSize: 25, height: 1.25, fontWeight: FontWeight.w600))),
@@ -215,6 +215,61 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
       ),
     );
   }
+}
+
+class _Moonrise extends StatelessWidget {
+  const _Moonrise();
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return ExcludeSemantics(
+      child: RepaintBoundary(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: still ? 1.0 : 0.0, end: 1.0),
+          duration: still ? Duration.zero : const Duration(milliseconds: 1900),
+          curve: Curves.easeOutCubic,
+          builder: (context, progress, _) => CustomPaint(
+            size: const Size(double.infinity, 100),
+            painter: _MoonrisePainter(still ? 1 : progress),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MoonrisePainter extends CustomPainter {
+  const _MoonrisePainter(this.progress);
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, 72 - 28 * progress);
+    final halo = Rect.fromCircle(center: center, radius: 51);
+    canvas.drawOval(halo, Paint()..shader = const RadialGradient(
+      colors: [Color(0x708C83FA), Color(0x008C83FA)],
+    ).createShader(halo));
+
+    final disc = Rect.fromCircle(center: center, radius: 24);
+    final shadow = Rect.fromCircle(center: center.translate(10, -7), radius: 23);
+    final crescent = Path.combine(PathOperation.difference,
+      Path()..addOval(disc), Path()..addOval(shadow));
+    canvas.drawPath(crescent, Paint()..shader = const LinearGradient(
+      begin: Alignment.topRight, end: Alignment.bottomLeft,
+      colors: [Color(0xFFFFEDD3), Color(0xFFD1C3FF)],
+    ).createShader(disc));
+
+    const stars = [Offset(-77, 16), Offset(-49, -18), Offset(49, -16), Offset(71, 7)];
+    for (final offset in stars) {
+      final point = Offset(size.width / 2, 49) + offset;
+      canvas.drawCircle(point, 1.5, Paint()..color =
+          const Color(0xFFE1DBFF).withValues(alpha: .18 + .64 * progress));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MoonrisePainter oldDelegate) => oldDelegate.progress != progress;
 }
 
 class _NightMetric extends StatelessWidget {
@@ -713,8 +768,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             ),
                             child: FilledButton.icon(
                               onPressed: _loading ? null : _toggleSession,
-                              icon: Icon(_open == null ? Icons.play_arrow_rounded : Icons.stop_rounded, size: 24),
-                              label: Text(_open == null ? 'Начать сон' : 'Завершить запись'),
+                              icon: Icon(_open == null ? Icons.bedtime_rounded : Icons.stop_rounded, size: 24),
+                              label: Text(_open == null ? 'Ложусь спать' : 'Завершить запись'),
                               style: FilledButton.styleFrom(
                                 backgroundColor: Colors.transparent,
                                 disabledBackgroundColor: Colors.transparent,
