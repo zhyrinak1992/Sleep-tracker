@@ -12,13 +12,14 @@
 
 ## Авторизация
 
-Реализован OAuth Device Authorization Flow:
-1. Приложение запрашивает код устройства через POST /device/code.
-2. Пользователь открывает verification_url, входит в нужный аккаунт Яндекса и вводит user_code.
-3. Приложение опрашивает POST /token с интервалом, который вернул Яндекс, обрабатывает authorization_pending, slow_down, expired_token и access_denied.
-4. Полученные access token, refresh token и срок действия сохраняются в iOS Keychain через flutter_secure_storage с атрибутом ThisDeviceOnly.
-5. При HTTP 401 приложение пытается обновить access token с помощью refresh token и повторяет исходный GET-запрос.
-6. Локальные токены удаляются только при ответе HTTP 400 с кодом invalid_grant — Яндекс определяет его как неверный или просроченный refresh token. Ошибки конфигурации приложения, ограничения частоты запросов и серверные ошибки не должны стирать сохранённые токены.
+Реализован OAuth Authorization Code Flow с PKCE S256 без встраивания client_secret в мобильное приложение:
+1. В настройках OAuth-клиента Яндекса зарегистрировать Redirect URI https://oauth.yandex.ru/verification_code, разрешение только iot:view.
+2. Приложение генерирует случайный verifier и S256 challenge, открывает /authorize с response_type=code, scope=iot:view и challenge.
+3. Пользователь подтверждает доступ на официальной странице Яндекса и вводит полученный одноразовый семизначный код в Sleep Tracker.
+4. Приложение обменивает код через POST /token с grant_type=authorization_code и code_verifier. Секрет приложения не используется. Если Яндекс вернул scope, допускается только iot:view.
+5. Полученные токены и срок действия сохраняются в iOS Keychain через flutter_secure_storage с атрибутом ThisDeviceOnly. Верификатор остаётся только в памяти текущей попытки.
+6. При HTTP 401 приложение пытается обновить access token и повторить GET-запрос. Возможность обновления без client_secret не подтверждена официальным описанием refresh; при отказе пользователю доступно переподключение. Не встраивать секрет. Удалять токены при refresh только при HTTP 400 invalid_grant. Ошибки конфигурации, частоты или сервера не стирают сохранённые токены.
+7. Подтвердить реальную авторизацию, выбор датчика и получение показаний на физическом iPhone. До этого исправление не считается подтверждённым.
 
 Токены не записываются в SQLite, резервные копии, логи или исходный код. Постоянный идентификатор OAuth-устройства хранится в Keychain отдельно от пользовательских данных.
 
@@ -50,5 +51,5 @@ API отдаёт актуальное состояние и timestamp после
 Официальная документация:
 - https://yandex.ru/dev/dialogs/smart-home/doc/ru/concepts/platform-user-info
 - https://yandex.ru/dev/dialogs/smart-home/doc/ru/concepts/platform-device-info
-- https://yandex.ru/dev/id/doc/ru/codes/screen-code-oauth
+- https://yandex.ru/dev/id/doc/ru/codes/screen-code
 - https://yandex.ru/dev/id/doc/ru/tokens/refresh-client

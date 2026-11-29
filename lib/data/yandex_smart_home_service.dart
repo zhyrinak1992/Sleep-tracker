@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
+
+import 'package:cryptography/cryptography.dart';
 
 import 'package:uuid/uuid.dart';
 
@@ -19,11 +22,15 @@ String yandexOAuthErrorMessage(int status, String? code, String? description) {
   if (scopeMismatch || code == 'invalid_scope') {
     return 'Настройки доступа приложения в Яндексе не соответствуют разрешению iot:view. Проверьте права OAuth-клиента и повторите подключение (invalid_scope, HTTP $status).';
   }
+  if ((description ?? '').toLowerCase().contains('wrong client secret')) {
+    return 'Яндекс требует подтверждение приложения. Повторите подключение аккаунта (invalid_client, HTTP $status).';
+  }
   final message = switch (code) {
     'invalid_client' => 'Яндекс не принял идентификатор приложения.',
     'unauthorized_client' => 'Яндекс не разрешает авторизацию этого приложения.',
     'invalid_request' => 'Яндекс отклонил параметры запроса.',
     'invalid_grant' => 'Код или токен подтверждения недействителен.',
+    'bad_verification_code' => 'Проверьте семизначный код подтверждения Яндекса.',
     'access_denied' => 'Доступ не разрешён.',
     'expired_token' => 'Время подтверждения истекло.',
     _ => 'Ошибка авторизации Яндекса.',
@@ -64,21 +71,66 @@ class YandexSensorDevice {
   final bool hasHumidity;
 }
 
-class YandexDeviceAuthorization {
-  const YandexDeviceAuthorization({
-    required this.deviceCode,
-    required this.userCode,
-    required this.verificationUrl,
-    required this.intervalSeconds,
-    required this.expiresInSeconds,
+const yandexVerificationRedirect = 'https://oauth.yandex.ru/verification_code';
+
+String newYandexPkceVerifier() {
+  final random = Random.secure();
+  return base64Url.encode(List<int>.generate(32, (_) => random.nextInt(256))).replaceAll('=', '');
+}
+
+Future<String> yandexPkceChallenge(String verifier) async {
+  final hash = await Sha256().hash(utf8.encode(verifier));
+  return base64Url.encode(hash.bytes).replaceAll('=', '');
+}
+
+/// A fresh, short-lived in-memory PKCE attempt. Never persist the verifier.
+class YandexCodeAuthorization {
+  const YandexCodeAuthorization({
+    required this.verifier,
+    required this.url,
     required this.requestedAt,
   });
-  final String deviceCode;
-  final String userCode;
-  final String verificationUrl;
-  final int intervalSeconds;
-  final int expiresInSeconds;
+  final String verifier;
+  final Uri url;
   final DateTime requestedAt;
+}
+
+Uri yandexAuthorizationUrl({
+  required String clientId,
+  required String deviceId,
+  required String challenge,
+}) => Uri.https('oauth.yandex.ru', '/authorize', {
+  'response_type': 'code',
+  'client_id': clientId,
+  'device_id': deviceId,
+  'device_name': 'Sleep Tracker',
+  'redirect_uri': yandexVerificationRedirect,
+  'scope': 'iot:view',
+  'force_confirm': 'yes',
+  'code_challenge': challenge,
+  'code_challenge_method': 'S256',
+});
+
+Map<String, String> yandexCodeExchangeBody({
+  required String clientId,
+  required String deviceId,
+  required String code,
+  required String verifier,
+}) => {
+  'grant_type': 'authorization_code',
+  'client_id': clientId,
+  'code': code,
+  'code_verifier': verifier,
+  'device_id': deviceId,
+  'device_name': 'Sleep Tracker',
+};
+
+bool yandexScopeIsReadOnly(Object? scope) {
+  // Yandex documents scope as optional; the explicit authorize request
+  // restricts it to iot:view. If returned, reject any additional grants.
+  if (scope == null) return true;
+  return scope is String && scope.trim().split(RegExp(r'\s+')).toSet().length == 1
+      && scope.trim() == 'iot:view';
 }
 
 class YandexHomeSnapshot {
@@ -121,30 +173,13 @@ class YandexSmartHomeService {
     return generated;
   }
 
-  Future<YandexDeviceAuthorization> requestDeviceAuthorization() async {
-    final response = await _client.post(
-      Uri.parse('$_oauthBase/device/code'),
-      headers: {'Accept': 'application/json'},
-      body: {
-        'client_id': clientId,
-        'device_id': await _oauthDeviceId(),
-        'device_name': 'Sleep Tracker (iPhone)',
-        'scope': 'iot:view',
-      },
-    ).timeout(const Duration(seconds: 20));
-    final data = _decodeOAuthResponse(response);
-    final deviceCode = data['device_code'];
-    final userCode = data['user_code'];
-    final verificationUrl = data['verification_url'];
-    if (deviceCode is! String || userCode is! String || verificationUrl is! String) {
-      throw const YandexSmartHomeException('Яндекс не вернул данные для подтверждения доступа.');
-    }
-    return YandexDeviceAuthorization(
-      deviceCode: deviceCode,
-      userCode: userCode,
-      verificationUrl: verificationUrl,
-      intervalSeconds: (data['interval'] as num?)?.toInt() ?? 5,
-      expiresInSeconds: (data['expires_in'] as num?)?.toInt() ?? 300,
+  Future<YandexCodeAuthorization> requestCodeAuthorization() async {
+    final verifier = newYandexPkceVerifier();
+    final deviceId = await _oauthDeviceId();
+    final challenge = await yandexPkceChallenge(verifier);
+    return YandexCodeAuthorization(
+      verifier: verifier,
+      url: yandexAuthorizationUrl(clientId: clientId, deviceId: deviceId, challenge: challenge),
       requestedAt: DateTime.now(),
     );
   }
@@ -167,62 +202,43 @@ class YandexSmartHomeService {
     return decoded;
   }
 
-  Future<void> completeDeviceAuthorization(YandexDeviceAuthorization authorization) async {
-    final deadline = authorization.requestedAt.add(Duration(seconds: authorization.expiresInSeconds));
-    var interval = authorization.intervalSeconds < 1 ? 1 : authorization.intervalSeconds;
-    while (DateTime.now().isBefore(deadline)) {
-      await Future<void>.delayed(Duration(seconds: interval));
-      if (!DateTime.now().isBefore(deadline)) break;
-      final response = await _client.post(
-        Uri.parse('$_oauthBase/token'),
-        headers: {'Accept': 'application/json'},
-        body: {
-          'grant_type': 'device_code',
-          'code': authorization.deviceCode,
-          'client_id': clientId,
-          'device_id': await _oauthDeviceId(),
-          'device_name': 'Sleep Tracker (iPhone)',
-        },
-      ).timeout(const Duration(seconds: 20));
-      dynamic decoded;
-      try {
-        decoded = jsonDecode(response.body);
-      } catch (_) {
-        throw const YandexSmartHomeException('Не удалось прочитать ответ Яндекс OAuth.');
-      }
-      if (decoded is! Map<String, dynamic>) {
-        throw const YandexSmartHomeException('Яндекс OAuth вернул ответ неизвестного формата.');
-      }
-      if (response.statusCode >= 200 && response.statusCode < 300 && decoded['access_token'] is String) {
-        await _saveOAuthTokens(decoded);
-        return;
-      }
-      final error = decoded['error']?.toString();
-      if (error == 'authorization_pending') continue;
-      if (error == 'slow_down') {
-        interval += 5;
-        continue;
-      }
-      if (error == 'expired_token') {
-        throw const YandexSmartHomeException('Время подтверждения истекло. Запустите подключение ещё раз.');
-      }
-      if (error == 'access_denied') {
-        throw const YandexSmartHomeException('Доступ к Яндекс Умному дому не был разрешён.');
-      }
-      throw YandexSmartHomeException(yandexOAuthErrorMessage(response.statusCode, error, decoded['error_description']?.toString()));
+  Future<void> completeCodeAuthorization(YandexCodeAuthorization authorization, String code) async {
+    final trimmed = code.trim();
+    if (!RegExp(r'^\d{7}$').hasMatch(trimmed)) {
+      throw const YandexSmartHomeException('Введите семизначный код, показанный Яндексом.');
     }
-    throw const YandexSmartHomeException('Время подтверждения истекло. Запустите подключение ещё раз.');
+    // The provider independently enforces the confirmation code lifetime.
+    final response = await _client.post(
+      Uri.parse('$_oauthBase/token'),
+      headers: {'Accept': 'application/json'},
+      body: yandexCodeExchangeBody(
+        clientId: clientId,
+        deviceId: await _oauthDeviceId(),
+        code: trimmed,
+        verifier: authorization.verifier,
+      ),
+    ).timeout(const Duration(seconds: 20));
+    final data = _decodeOAuthResponse(response);
+    if (!yandexScopeIsReadOnly(data['scope'])) {
+      throw const YandexSmartHomeException('Яндекс вернул неподходящие разрешения. Нужен только доступ iot:view.');
+    }
+    await _saveOAuthTokens(data, replaceCredentials: true);
   }
 
-  Future<void> _saveOAuthTokens(Map<String, dynamic> data) async {
+  Future<void> _saveOAuthTokens(Map<String, dynamic> data, {bool replaceCredentials = false}) async {
     final access = data['access_token'];
     if (access is! String || access.isEmpty) {
       throw const YandexSmartHomeException('Яндекс не выдал токен доступа.');
+    }
+    if (!yandexScopeIsReadOnly(data['scope'])) {
+      throw const YandexSmartHomeException('Яндекс вернул неподходящие разрешения. Нужен только доступ iot:view.');
     }
     await _storage.write(key: _tokenKey, value: access);
     final refresh = data['refresh_token'];
     if (refresh is String && refresh.isNotEmpty) {
       await _storage.write(key: _refreshTokenKey, value: refresh);
+    } else if (replaceCredentials) {
+      await _storage.delete(key: _refreshTokenKey);
     }
     final expiresIn = (data['expires_in'] as num?)?.toInt();
     if (expiresIn != null && expiresIn > 0) {
@@ -230,6 +246,8 @@ class YandexSmartHomeService {
         key: _tokenExpiryKey,
         value: DateTime.now().add(Duration(seconds: expiresIn)).toUtc().toIso8601String(),
       );
+    } else if (replaceCredentials) {
+      await _storage.delete(key: _tokenExpiryKey);
     }
   }
 

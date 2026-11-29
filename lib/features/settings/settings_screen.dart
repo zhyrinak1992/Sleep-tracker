@@ -85,48 +85,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _busy = true);
     try {
       final service = YandexSmartHomeService.instance;
-      final authorization = await service.requestDeviceAuthorization();
+      final authorization = await service.requestCodeAuthorization();
       if (!mounted) return;
-      final confirmed = await showDialog<bool>(
+      var enteredCode = '';
+      final code = await showDialog<String>(
         context: context,
         barrierDismissible: false,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Подтверждение в Яндексе'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Откройте страницу Яндекса, войдите в нужный аккаунт и разрешите Sleep Tracker доступ к данным умного дома.'),
-              const SizedBox(height: 16),
-              SelectableText(
-                authorization.userCode,
-                style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: 3),
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, update) => AlertDialog(
+            scrollable: true,
+            title: const Text('Подтверждение в Яндексе'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Откройте Яндекс, выберите нужный аккаунт и разрешите только просмотр устройств. Яндекс покажет одноразовый семизначный код. Вернитесь сюда и введите его.'),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: () async {
+                    final opened = await launchUrl(
+                      authorization.url,
+                      mode: LaunchMode.externalApplication,
+                    );
+                    if (!opened && dialogContext.mounted) {
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        const SnackBar(content: Text('Не удалось открыть страницу Яндекса.')),
+                      );
+                    }
+                  },
+                  child: const Text('Открыть Яндекс'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  keyboardType: TextInputType.number,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'Код из Яндекса'),
+                  onChanged: (value) => update(() => enteredCode = value.trim()),
+                ),
+                const SizedBox(height: 8),
+                const Text('Это одноразовый код, не пароль и не секретный ключ приложения.'),
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Отмена')),
+              FilledButton(
+                onPressed: RegExp(r'^\d{7}$').hasMatch(enteredCode)
+                    ? () => Navigator.pop(dialogContext, enteredCode) : null,
+                child: const Text('Подключить'),
               ),
-              const SizedBox(height: 8),
-              const Text('Код действует ограниченное время. После подтверждения вернитесь сюда.'),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Отмена'),
-            ),
-            OutlinedButton(
-              onPressed: () => launchUrl(
-                Uri.parse(authorization.verificationUrl),
-                mode: LaunchMode.externalApplication,
-              ),
-              child: const Text('Открыть Яндекс'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Я подтвердил'),
-            ),
-          ],
         ),
       );
-      if (confirmed != true || !mounted) return;
-      await service.completeDeviceAuthorization(authorization);
+      if (code == null || !mounted) return;
+      await service.completeCodeAuthorization(authorization, code);
       final home = await service.fetchHome();
       final previous = await SleepDatabase.instance.getAppMetadata('yandex_selected_device_id');
       if (!mounted) return;
@@ -735,6 +749,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           )),
           SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _busy || _selectedYandexDeviceId == null ? null : _refreshYandexSensor,
             icon: const Icon(Icons.thermostat), label: const Text('Получить актуальные показания'))),
+          SizedBox(width: double.infinity, child: TextButton.icon(onPressed: _busy ? null : _connectYandex,
+            icon: const Icon(Icons.link), label: const Text('Переподключить аккаунт Яндекса'))),
           SizedBox(width: double.infinity, child: TextButton.icon(onPressed: _busy ? null : _disconnectYandex,
             icon: const Icon(Icons.link_off), label: const Text('Отключить Яндекс'))),
         ],
