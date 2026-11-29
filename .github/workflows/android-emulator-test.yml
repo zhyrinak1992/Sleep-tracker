@@ -83,91 +83,9 @@ jobs:
                   if count != 1:
                       raise SystemExit(f"Expected one compileSdk setting in {p}, found {count}")
                   # health 14 requires API 26 at runtime. Do not override its manifest.
-                  min_pattern = r'(?m)^([ \t]*)minSdk(?:Version)?[ \t]*(?:=[ \t]*)?(?:flutter\.minSdkVersion|\d+)[ \t]*
-                  break
-          else:
-              raise SystemExit("Generated Android Gradle configuration not found")
-          PY
-
-      - name: Configure Java API compatibility for local notifications
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          for p in (Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")):
-              if not p.is_file():
-                  continue
-              src = p.read_text()
-              kotlin = p.suffix == ".kts"
-              flag = "isCoreLibraryDesugaringEnabled = true" if kotlin else "coreLibraryDesugaringEnabled true"
-              if "coreLibraryDesugaringEnabled" not in src and "CoreLibraryDesugaringEnabled" not in src:
-                  src, count = re.subn(r'(?m)^([ \t]*)compileOptions[ \t]*\{', lambda m: m.group(0) + "\n" + m.group(1) + "    " + flag, src)
-                  if count != 1:
-                      raise SystemExit(f"Expected one compileOptions block in {p}, found {count}")
-              dep = 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")' if kotlin else 'coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"'
-              if "desugar_jdk_libs:" not in src:
-                  src += "\n\ndependencies {\n    " + dep + "\n}\n"
-              p.write_text(src)
-              print(f"Configured core library desugaring in {p}")
-              break
-          else:
-              raise SystemExit("Generated Android Gradle configuration not found")
-          PY
-
-      - name: Build Android debug APK
-        run: flutter build apk --debug
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: SleepTracker-Android-debug
-          path: build/app/outputs/flutter-apk/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
-
+                  min_pattern = r'(?m)^([ \t]*)minSdk(?:Version)?[ \t]*(?:=[ \t]*)?(?:flutter\.minSdkVersion|\d+)[ \t]*$'
                   def min_replacement(match):
-                      existing = re.search(r'\d+[ \t]*
-                  break
-          else:
-              raise SystemExit("Generated Android Gradle configuration not found")
-          PY
-
-      - name: Configure Java API compatibility for local notifications
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          for p in (Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")):
-              if not p.is_file():
-                  continue
-              src = p.read_text()
-              kotlin = p.suffix == ".kts"
-              flag = "isCoreLibraryDesugaringEnabled = true" if kotlin else "coreLibraryDesugaringEnabled true"
-              if "coreLibraryDesugaringEnabled" not in src and "CoreLibraryDesugaringEnabled" not in src:
-                  src, count = re.subn(r'(?m)^([ \t]*)compileOptions[ \t]*\{', lambda m: m.group(0) + "\n" + m.group(1) + "    " + flag, src)
-                  if count != 1:
-                      raise SystemExit(f"Expected one compileOptions block in {p}, found {count}")
-              dep = 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")' if kotlin else 'coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"'
-              if "desugar_jdk_libs:" not in src:
-                  src += "\n\ndependencies {\n    " + dep + "\n}\n"
-              p.write_text(src)
-              print(f"Configured core library desugaring in {p}")
-              break
-          else:
-              raise SystemExit("Generated Android Gradle configuration not found")
-          PY
-
-      - name: Build Android debug APK
-        run: flutter build apk --debug
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: SleepTracker-Android-debug
-          path: build/app/outputs/flutter-apk/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
-, match.group(0))
+                      existing = re.search(r'\d+[ \t]*$', match.group(0))
                       level = max(26, int(existing.group(0).strip())) if existing else 26
                       return match.group(1) + (f"minSdk = {level}" if p.suffix == ".kts" else f"minSdkVersion {level}")
                   src, min_count = re.subn(min_pattern, min_replacement, src)
