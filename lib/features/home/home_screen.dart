@@ -19,6 +19,7 @@ import '../../widgets/section_card.dart';
 import '../../widgets/storage_warning_banner.dart';
 import 'home_environment_card.dart';
 import 'moonrise_backdrop.dart';
+import 'home_night_summary.dart';
 
 class NightSessionScreen extends StatefulWidget {
   const NightSessionScreen({super.key, required this.database, required this.session, this.animateEntrance = true});
@@ -622,12 +623,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   String _sleepMinutes(int? minutes) {
-    if (minutes == null || minutes <= 0) return 'Нет достоверных данных';
+    if (minutes == null || minutes <= 0) return '—';
     return '${minutes ~/ 60} ч ${minutes.remainder(60).toString().padLeft(2, '0')} мин';
   }
 
   String _sleepTime(DateTime? value) => value == null
-      ? 'Нет подтверждённых данных'
+      ? '—'
       : DateFormat('HH:mm').format(value);
 
   @override
@@ -648,102 +649,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         children: [
           HomeEnvironmentCard(database: widget.database),
           const StorageWarningBanner(),
-          if (_comparisonSuggestion != null) ...[
-            const SizedBox(height: 12),
-            ComparisonSuggestionCard(
-              database: widget.database,
-              record: _comparisonSuggestion!,
-              tagLabels: _suggestionTagLabels,
-              onProcessed: () {
-                if (mounted) setState(() => _comparisonSuggestion = null);
-                _refresh();
-              },
-            ),
-          ],
-          const Text('Последняя ночь', style: TextStyle(fontSize: 29, letterSpacing: -.6, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 12),
-          SectionCard(
-            translucent: true,
-            child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _latest == null
-                ? const Text('Здесь появится первая сохранённая ночь. Пока данных нет.',
-                    style: TextStyle(color: AppTheme.muted))
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(DateFormat('d MMMM yyyy, HH:mm').format(_latest!.startedAt),
-                        style: const TextStyle(color: AppTheme.muted)),
-                      const SizedBox(height: 10),
-                      Text(
-                        _latest!.isOpen
-                            ? 'Наблюдение продолжается'
-                            : _sleepMinutes(_latestMetrics?.sleepDurationMinutes),
-                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'В постели: ${_duration(_latest!.duration)}',
-                        style: const TextStyle(color: AppTheme.muted, fontSize: 12),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 18,
-                        runSpacing: 8,
-                        children: [
-                          _LatestSleepFact(
-                            label: 'Засыпание',
-                            value: _sleepTime(
-                              _latestMetrics?.sleepOnsetAt ?? _latest!.actualSleepStartedAt,
-                            ),
-                          ),
-                          _LatestSleepFact(
-                            label: 'Пробуждение',
-                            value: _sleepTime(
-                              _latestMetrics?.sleepEndAt ?? _latest!.actualSleepEndedAt,
-                            ),
-                          ),
-                          _LatestSleepFact(
-                            label: 'Звуковые события',
-                            value: _latestAudioEventCount.toString(),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(_latest!.morningRating == null
-                        ? 'Утренняя оценка ещё не добавлена'
-                        : 'Самочувствие: ${_latest!.morningRating}/5',
-                        style: const TextStyle(color: AppTheme.muted)),
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => SleepSessionDetailScreen(
-                                database: widget.database,
-                                session: _latest!,
-                              ),
-                            ),
-                          ).then((_) => _refresh()),
-                          icon: const Icon(Icons.open_in_new, size: 16),
-                          label: const Text('Подробный отчёт'),
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-          if (_latest != null && !_latest!.isOpen) ...[
-            const SizedBox(height: 10),
-            SizedBox(width: double.infinity, child: OutlinedButton.icon(
-              onPressed: _createMorningReport,
-              icon: const Icon(Icons.wb_sunny_outlined),
-              label: const Text('Заполнить утренний отчёт'),
-            )),
-          ],
-          const SizedBox(height: 16),
           Container(
-            constraints: const BoxConstraints(minHeight: 160),
+            constraints: const BoxConstraints(minHeight: 130),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(32),
               gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
@@ -753,7 +660,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
             child: Center(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(26, 26, 26, 24),
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -762,13 +669,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           textAlign: TextAlign.center,
                           style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700,
                             letterSpacing: .1, color: Colors.white)),
-                        const SizedBox(height: 8),
-                        Text(_open == null
-                            ? 'Запустите наблюдение, чтобы отслеживать ваш сон'
-                            : 'Начало: ${DateFormat('HH:mm').format(_open!.startedAt)}',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Color(0xFFC8BEDF), fontSize: 13, height: 1.45)),
-                        const SizedBox(height: 24),
+                        if (_open == null)
+                          const BedtimeIllustration()
+                        else ...[
+                          const SizedBox(height: 8),
+                          Text('Начало: ${DateFormat('HH:mm').format(_open!.startedAt)}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Color(0xFFC8BEDF), fontSize: 13)),
+                        ],
+                        const SizedBox(height: 10),
                         SizedBox(
                           width: double.infinity,
                           height: 58,
@@ -807,14 +716,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               child: const Text('Я ещё не сплю — пропустить ближайший запуск'),
             )),
           ],
-          const SizedBox(height: 16),
-          Center(
-            child: Text(
-              _open == null ? 'Ночная сессия не начата' :
-                'Начало: ${DateFormat('HH:mm').format(_open!.startedAt)}',
-              style: const TextStyle(color: AppTheme.muted),
-            ),
-          ),
           if (_open != null) ...[
             const SizedBox(height: 12),
             SizedBox(width: double.infinity, child: OutlinedButton.icon(
@@ -896,6 +797,38 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ),
           ],
+          if (_comparisonSuggestion != null) ...[
+            const SizedBox(height: 12),
+            ComparisonSuggestionCard(
+              database: widget.database,
+              record: _comparisonSuggestion!,
+              tagLabels: _suggestionTagLabels,
+              onProcessed: () {
+                if (mounted) setState(() => _comparisonSuggestion = null);
+                _refresh();
+              },
+            ),
+          ],
+          const SizedBox(height: 20),
+          LatestNightSummary(
+            loading: _loading,
+            date: _latest?.startedAt,
+            isOpen: _latest?.isOpen ?? false,
+            sleepDuration: _sleepMinutes(_latestMetrics?.sleepDurationMinutes),
+            inBed: _duration(_latest?.duration),
+            onset: _sleepTime(_latestMetrics?.sleepOnsetAt ?? _latest?.actualSleepStartedAt),
+            wake: _sleepTime(_latestMetrics?.sleepEndAt ?? _latest?.actualSleepEndedAt),
+            events: _latest == null ? '—' : _latestAudioEventCount.toString(),
+            rating: _latest?.morningRating == null ? '—' : '${_latest!.morningRating}/5',
+            onMorningReport: _latest != null && !_latest!.isOpen ? _createMorningReport : null,
+            onDetails: _latest == null ? null : () {
+              Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => SleepSessionDetailScreen(
+                  database: widget.database, session: _latest!,
+                ),
+              )).then((_) => _refresh());
+            },
+          ),
           const SizedBox(height: 14),
           const SectionCard(
             translucent: true,
@@ -914,19 +847,3 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 }
 
-class _LatestSleepFact extends StatelessWidget {
-  const _LatestSleepFact({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(label, style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
-      const SizedBox(height: 3),
-      Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-    ],
-  );
-}
