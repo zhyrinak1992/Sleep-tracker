@@ -119,3 +119,7 @@ Run 46244495142: YAML-файл повреждён при подстановке 
 ## 29.11.2026 — CI: согласование compile SDK модулей Android
 
 Run 46244560758: анализ, тесты, SDK 37, minSdk 26 и desugaring успешны; сборка остановилась на :file_picker:checkDebugAarMetadata: модуль file_picker использует compileSdk 34, flutter_plugin_android_lifecycle требует >=36. В тестовом CI числовые compileSdk ниже 37 у разрешённых Android-плагинов выравниваются до 37 только в рабочей копии сборки; версии библиотек, targetSdk и исходники iOS не меняются. В генерируемый AndroidManifest добавлены отсутствующие RECORD_AUDIO и INTERNET, необходимые для проверки ночного наблюдения и сетевых функций. Результат APK и работа микрофона на эмуляторе ещё не подтверждены.
+
+## 29.11.2026 — CI: наследуемый Flutter compileSdk
+
+Run 46247872131: предыдущие этапы успешно пройдены, сборка остановилась на :shared_preferences_android:checkDebugAarMetadata; jni требует SDK 37, shared_preferences_android использует flutter.compileSdkVersion (36). Проверена структура build.gradle.kts плагина в upstream flutter/packages. В тестовом CI обработка compileSdk дополнена символическим значением flutter.compileSdkVersion; проверяется наличие изменения у file_picker и shared_preferences_android. Версии библиотек, targetSdk, HealthKit, main и исходники приложения не изменены. Успех новой сборки пока не подтверждён.
