@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'dart:math' as math;
 
 import '../../data/sleep_database.dart';
 import '../../data/yandex_smart_home_service.dart';
@@ -123,63 +124,208 @@ class _HomeEnvironmentCardState extends State<HomeEnvironmentCard> {
       ? 'Нет времени измерения'
       : 'Обновлено в ${TimeOfDay.fromDateTime(value).format(context)}';
 
-  Widget _metric(String label, String value, IconData icon) => Expanded(
-    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(icon, size: 19, color: const Color(0xFFE8C7F6)),
-      const SizedBox(width: 8),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: const TextStyle(color: Color(0xFFC8BEDF), fontSize: 11)),
-        const SizedBox(height: 4),
-        Text(value, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
-      ])),
-    ]),
-  );
-
   @override
   Widget build(BuildContext context) {
     final moon = MoonPhaseAnalytics.at(DateTime.now());
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF211B43),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFF9F80C8).withValues(alpha: .45)),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const Icon(Icons.nightlight_round, color: Color(0xFFFFD8A8), size: 19),
-          const SizedBox(width: 8),
-          const Text('СЕЙЧАС ВОКРУГ ВАС', style: TextStyle(color: Colors.white, fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w700)),
-          const Spacer(),
-          IconButton(
-            onPressed: _loading ? null : _load,
-            icon: const Icon(Icons.refresh_rounded, size: 18),
-            color: const Color(0xFFE8C7F6),
-            visualDensity: VisualDensity.compact,
-            tooltip: 'Обновить показатели',
-          ),
-        ]),
-        const SizedBox(height: 10),
-        Row(children: [
-          _metric('Лунная фаза', moon.label, Icons.dark_mode_outlined),
-          _metric('На улице', _outsideTemperature == null ? '—' : '${_outsideTemperature!.toStringAsFixed(1)} °C', Icons.thermostat),
-        ]),
-        const SizedBox(height: 7),
-        Text(_weatherStatus + (_weatherUpdated == null ? '' : ' · ${_updated(_weatherUpdated)}'),
-          style: const TextStyle(color: Color(0xFFAAA0C5), fontSize: 10)),
-        const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1, color: Color(0x334F4770))),
-        Row(children: [
-          _metric('В комнате', _roomTemperature == null ? '—' : '${_roomTemperature!.toStringAsFixed(1)} °C', Icons.thermostat_auto),
-          _metric('Влажность', _roomHumidity == null ? '—' : '${_roomHumidity!.toStringAsFixed(0)} %', Icons.water_drop_outlined),
-        ]),
-        if (_roomName != null && _roomName!.isNotEmpty) ...[
-          const SizedBox(height: 5),
-          Text(_roomName!, style: const TextStyle(color: Color(0xFFAAA0C5), fontSize: 10)),
-        ],
-        const SizedBox(height: 3),
-        Text(_roomStatus + (_roomUpdated == null ? '' : ' · ${_updated(_roomUpdated)}'),
-          style: const TextStyle(color: Color(0xFFAAA0C5), fontSize: 10)),
-      ]),
+    final roomDetails = [
+      _roomStatus,
+      if (_roomName != null && _roomName!.isNotEmpty) _roomName!,
+      if (_roomUpdated != null) _updated(_roomUpdated),
+    ].join(' · ');
+    return HomeEnvironmentStrip(
+      phaseIndex: MoonPhaseAnalytics.labels.indexOf(moon.label),
+      outsideTemperature: _outsideTemperature,
+      roomTemperature: _roomTemperature,
+      roomHumidity: _roomHumidity,
+      weatherDetails: _weatherStatus + (_weatherUpdated == null ? '' : ' · ${_updated(_weatherUpdated)}'),
+      roomDetails: roomDetails,
+      onRefresh: _loading ? null : _load,
     );
   }
+}
+
+/// A single row of four equally sized readings, independently testable
+/// without location, network or smart-home platform services.
+class HomeEnvironmentStrip extends StatelessWidget {
+  const HomeEnvironmentStrip({
+    super.key,
+    required this.phaseIndex,
+    this.outsideTemperature,
+    this.roomTemperature,
+    this.roomHumidity,
+    this.weatherDetails = '',
+    this.roomDetails = '',
+    this.onRefresh,
+  });
+
+  final int phaseIndex;
+  final double? outsideTemperature;
+  final double? roomTemperature;
+  final double? roomHumidity;
+  final String weatherDetails;
+  final String roomDetails;
+  final VoidCallback? onRefresh;
+
+  static const shortPhases = [
+    'Новолуние', 'Раст. серп', '1-я четв.', 'Растущая',
+    'Полнолуние', 'Убывающая', '3-я четв.', 'Убыв. серп',
+  ];
+
+  String _temperature(double? value) =>
+      value == null || !value.isFinite ? '—' : '${value.toStringAsFixed(1)}°C';
+
+  String _humidity(double? value) =>
+      value == null || !value.isFinite ? '—' : '${value.toStringAsFixed(0)}%';
+
+  @override
+  Widget build(BuildContext context) {
+    final index = phaseIndex.clamp(0, 7).toInt();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: const Color(0x80211B43),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: Color(0x559F80C8)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onRefresh,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+            child: Row(
+              key: const ValueKey('environment-strip-row'),
+              children: [
+                _EnvironmentReading(
+                  label: 'Лунная фаза',
+                  value: shortPhases[index],
+                  description: MoonPhaseAnalytics.labels[index],
+                  icon: CustomPaint(
+                    key: ValueKey('moon-phase-$index'),
+                    size: const Size.square(24),
+                    painter: _MoonPhaseIconPainter(index),
+                  ),
+                ),
+                _EnvironmentReading(
+                  label: 'Температура на улице',
+                  value: _temperature(outsideTemperature),
+                  description: weatherDetails,
+                  icon: const Icon(Icons.thermostat_outlined, size: 23),
+                ),
+                _EnvironmentReading(
+                  label: 'Влажность в комнате',
+                  value: _humidity(roomHumidity),
+                  description: roomDetails,
+                  icon: const Icon(Icons.water_drop_outlined, size: 23),
+                ),
+                _EnvironmentReading(
+                  label: 'Температура в комнате',
+                  value: _temperature(roomTemperature),
+                  description: roomDetails,
+                  icon: const Icon(Icons.home_outlined, size: 23),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EnvironmentReading extends StatelessWidget {
+  const _EnvironmentReading({
+    required this.label,
+    required this.value,
+    required this.description,
+    required this.icon,
+  });
+  final String label;
+  final String value;
+  final String description;
+  final Widget icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = [label, value, if (description.isNotEmpty) description].join(' · ');
+    return Expanded(
+      child: Tooltip(
+        message: detail,
+        excludeFromSemantics: true,
+        child: Semantics(
+          label: detail,
+          excludeSemantics: true,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconTheme(
+                  data: const IconThemeData(color: Color(0xFFE8C7F6)),
+                  child: icon,
+                ),
+                const SizedBox(height: 5),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Draws all eight discrete phases, with the illuminated side changing
+/// between waxing and waning; no dependency on the system emoji font.
+class _MoonPhaseIconPainter extends CustomPainter {
+  const _MoonPhaseIconPainter(this.index);
+  final int index;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.shortestSide / 2 - 1.5;
+    final disk = Paint()..color = const Color(0xFF554B73);
+    final lit = Paint()..color = const Color(0xFFFFD8A8);
+    canvas.drawCircle(center, radius, disk);
+    if (index == 4) {
+      canvas.drawCircle(center, radius, lit);
+    } else if (index != 0) {
+      final angle = index * math.pi / 4;
+      final side = index < 4 ? 1.0 : -1.0;
+      final path = Path()..moveTo(center.dx, center.dy - radius);
+      for (var i = 0; i <= 32; i++) {
+        final y = -radius + 2 * radius * i / 32;
+        final x = math.sqrt(math.max(0.0, radius * radius - y * y));
+        path.lineTo(center.dx + side * math.cos(angle) * x, center.dy + y);
+      }
+      for (var i = 32; i >= 0; i--) {
+        final y = -radius + 2 * radius * i / 32;
+        final x = math.sqrt(math.max(0.0, radius * radius - y * y));
+        path.lineTo(center.dx + side * x, center.dy + y);
+      }
+      path.close();
+      canvas.drawPath(path, lit);
+    }
+    canvas.drawCircle(center, radius, Paint()
+      ..color = const Color(0xAAFFD8A8)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .7);
+  }
+
+  @override
+  bool shouldRepaint(covariant _MoonPhaseIconPainter oldDelegate) =>
+      index != oldDelegate.index;
 }
