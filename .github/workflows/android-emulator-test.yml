@@ -45,8 +45,30 @@ jobs:
         run: flutter test --reporter expanded
 
       - name: Install Android SDK Platform 37
+        shell: bash
         run: |
-          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37"
+          set -euo pipefail
+          sdkmanager="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          # API 37 is distributed with a minor API suffix (37.0).
+          # Query the repository rather than assuming the legacy package ID.
+          "$sdkmanager" --list --channel=3 > /tmp/sdk-packages.txt
+          grep -E 'platforms;android-37(\.0)?[[:space:]]*\|' /tmp/sdk-packages.txt || true
+          if grep -Eq '^[[:space:]]*platforms;android-37\.0[[:space:]]*\|' /tmp/sdk-packages.txt; then
+            platform="platforms;android-37.0"
+          elif grep -Eq '^[[:space:]]*platforms;android-37[[:space:]]*\|' /tmp/sdk-packages.txt; then
+            platform="platforms;android-37"
+          else
+            echo "::error::Neither final Android API 37 package ID is available"
+            exit 1
+          fi
+          "$sdkmanager" --install --channel=3 "$platform"
+          platform_dir="${ANDROID_HOME}/platforms/${platform#platforms;}"
+          test -f "$platform_dir/android.jar"
+          echo "Installed $platform at $platform_dir"
+          # Compatibility with tools that resolve the integer compileSdk path.
+          if [ ! -e "${ANDROID_HOME}/platforms/android-37" ] && [ -d "${ANDROID_HOME}/platforms/android-37.0" ]; then
+            ln -s android-37.0 "${ANDROID_HOME}/platforms/android-37"
+          fi
 
       - name: Set Android compile SDK to 37
         run: |
