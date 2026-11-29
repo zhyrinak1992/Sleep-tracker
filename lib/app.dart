@@ -8,6 +8,7 @@ import 'data/sleep_database.dart';
 import 'data/yandex_smart_home_service.dart';
 import 'features/home/home_screen.dart';
 import 'features/home/moonrise_backdrop.dart';
+import 'features/home/weather_atmosphere.dart';
 import 'features/diary/diary_screen.dart';
 import 'features/analysis/analysis_screen.dart';
 import 'features/health/health_screen.dart';
@@ -64,6 +65,11 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int _index = 0;
+  WeatherAtmosphere _weather = WeatherAtmosphere.unknown;
+
+  void _updateWeather(WeatherAtmosphere value) {
+    if (mounted && value != _weather) setState(() => _weather = value);
+  }
   final _database = SleepDatabase.instance;
   final List<Widget?> _pages = List<Widget?>.filled(6, null);
   Timer? _cleanupTimer;
@@ -75,7 +81,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   Widget _createPage(int index) {
     switch (index) {
       case 0:
-        return HomeScreen(database: _database);
+        return HomeScreen(database: _database, onWeatherChanged: _updateWeather);
       case 1:
         return AnalysisScreen(database: _database);
       case 2:
@@ -263,7 +269,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           ),
         ),
         child: Stack(fit: StackFit.expand, children: [
-          if (_index == 0) const MoonriseBackdrop(),
+          if (_index == 0) ...[
+            const MoonriseBackdrop(),
+            WeatherAtmosphereLayer(atmosphere: _weather),
+          ],
           SafeArea(child: IndexedStack(index: _index, children: pages)),
         ]),
       ),

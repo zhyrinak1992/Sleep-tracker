@@ -15,12 +15,12 @@ import 'comparison_suggestion_card.dart';
 import '../../models/sleep_session.dart';
 import '../diary/sleep_session_detail_screen.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/section_card.dart';
 import '../../widgets/storage_warning_banner.dart';
 import 'home_environment_card.dart';
 import 'moonrise_backdrop.dart';
 import 'home_night_summary.dart';
 import 'bedtime_orb.dart';
+import 'weather_atmosphere.dart';
 
 class NightSessionScreen extends StatefulWidget {
   const NightSessionScreen({super.key, required this.database, required this.session, this.animateEntrance = true});
@@ -225,8 +225,9 @@ class _NightMetric extends StatelessWidget {
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.database});
+  const HomeScreen({super.key, required this.database, this.onWeatherChanged});
   final SleepDatabase database;
+  final ValueChanged<WeatherAtmosphere>? onWeatherChanged;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -648,7 +649,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
         children: [
-          HomeEnvironmentCard(database: widget.database),
+          HomeEnvironmentCard(database: widget.database, onWeatherChanged: widget.onWeatherChanged),
           const StorageWarningBanner(),
           if (_open == null)
             BedtimeOrb(onPressed: _loading ? null : _toggleSession)
@@ -829,18 +830,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               )).then((_) => _refresh());
             },
           ),
-          const SizedBox(height: 14),
-          const SectionCard(
-            translucent: true,
-            child: Row(children: [
-              Icon(Icons.info_outline, color: AppTheme.teal),
-              SizedBox(width: 12),
-              Expanded(child: Text(
-                'Сон и доступные фазы импортируются из Apple Health. При начале ночной сессии запускается событийное аудионаблюдение: сохраняются только отдельные звуковые фрагменты. Фоновую работу микрофона нужно проверить на iPhone; запуск из полностью закрытого приложения не гарантируется.',
-                style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.45),
-              )),
-            ]),
-          ),
+
         ],
       ),
     );

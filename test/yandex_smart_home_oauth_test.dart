@@ -2,6 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sleep_tracker/data/yandex_smart_home_service.dart';
 
 void main() {
+  test('scope mismatch is explained in Russian without broadening permissions', () {
+    final message = yandexOAuthErrorMessage(400, 'invalid_request', "Scope from POST does not match the client's one");
+    expect(message, contains('iot:view'));
+    expect(message, contains('invalid_scope'));
+    expect(message, isNot(contains('iot:control')));
+  });
+
   test('discards only an invalid_grant refresh token response', () {
     expect(
       shouldDiscardYandexRefreshToken(statusCode: 400, errorCode: 'invalid_grant'),

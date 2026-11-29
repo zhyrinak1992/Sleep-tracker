@@ -60,9 +60,6 @@ class _BedtimeOrbState extends State<BedtimeOrb>
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      const Text('Готовы ко сну?', textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 25, fontWeight: FontWeight.w600, color: Colors.white)),
-      const SizedBox(height: 10),
       LayoutBuilder(builder: (context, constraints) {
         final diameter = math.min(176.0, constraints.maxWidth);
         return SizedBox.square(

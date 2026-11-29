@@ -14,6 +14,24 @@ bool shouldDiscardYandexRefreshToken({
   required int statusCode,
   required String? errorCode,
 }) => statusCode == 400 && errorCode == 'invalid_grant';
+String yandexOAuthErrorMessage(int status, String? code, String? description) {
+  final scopeMismatch = (description ?? '').toLowerCase().contains('scope from post');
+  if (scopeMismatch || code == 'invalid_scope') {
+    return 'Настройки доступа приложения в Яндексе не соответствуют разрешению iot:view. Проверьте права OAuth-клиента и повторите подключение (invalid_scope, HTTP $status).';
+  }
+  final message = switch (code) {
+    'invalid_client' => 'Яндекс не принял идентификатор приложения.',
+    'unauthorized_client' => 'Яндекс не разрешает авторизацию этого приложения.',
+    'invalid_request' => 'Яндекс отклонил параметры запроса.',
+    'invalid_grant' => 'Код или токен подтверждения недействителен.',
+    'access_denied' => 'Доступ не разрешён.',
+    'expired_token' => 'Время подтверждения истекло.',
+    _ => 'Ошибка авторизации Яндекса.',
+  };
+  final safeCode = code != null && RegExp(r'^[a-zA-Z0-9_]{1,60}$').hasMatch(code) ? ', $code' : '';
+  return '$message (HTTP $status$safeCode)';
+}
+
 class YandexSmartHomeException implements Exception {
   const YandexSmartHomeException(this.message);
   final String message;
@@ -144,9 +162,7 @@ class YandexSmartHomeService {
     if (response.statusCode < 200 || response.statusCode >= 300 || decoded['error'] != null) {
       final error = decoded['error']?.toString();
       final description = decoded['error_description']?.toString();
-      throw YandexSmartHomeException(description?.isNotEmpty == true
-        ? description!
-        : 'Ошибка Яндекс OAuth${error == null ? '' : ': $error'} (HTTP ${response.statusCode}).');
+      throw YandexSmartHomeException(yandexOAuthErrorMessage(response.statusCode, error, description));
     }
     return decoded;
   }
@@ -193,8 +209,7 @@ class YandexSmartHomeService {
       if (error == 'access_denied') {
         throw const YandexSmartHomeException('Доступ к Яндекс Умному дому не был разрешён.');
       }
-      throw YandexSmartHomeException(decoded['error_description']?.toString()
-        ?? 'Ошибка получения токена Яндекса${error == null ? '' : ': $error'}.');
+      throw YandexSmartHomeException(yandexOAuthErrorMessage(response.statusCode, error, decoded['error_description']?.toString()));
     }
     throw const YandexSmartHomeException('Время подтверждения истекло. Запустите подключение ещё раз.');
   }
@@ -262,9 +277,7 @@ class YandexSmartHomeService {
 
     final description = decoded['error_description']?.toString();
     throw YandexSmartHomeException(
-      description?.isNotEmpty == true
-          ? description!
-          : 'Не удалось обновить токен Яндекса (HTTP ${response.statusCode}).',
+      yandexOAuthErrorMessage(response.statusCode, error, description),
     );
   }
 

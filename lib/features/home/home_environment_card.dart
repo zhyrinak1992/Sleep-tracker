@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'dart:async';
+import '../../data/weather_service.dart';
+import 'weather_atmosphere.dart';
 import 'dart:math' as math;
 
 import '../../data/sleep_database.dart';
@@ -9,14 +12,18 @@ import '../../data/yandex_smart_home_service.dart';
 import '../analysis/moon_phase_analytics.dart';
 
 class HomeEnvironmentCard extends StatefulWidget {
-  const HomeEnvironmentCard({super.key, required this.database});
+  const HomeEnvironmentCard({super.key, required this.database, this.onWeatherChanged});
   final SleepDatabase database;
+  final ValueChanged<WeatherAtmosphere>? onWeatherChanged;
 
   @override
   State<HomeEnvironmentCard> createState() => _HomeEnvironmentCardState();
 }
 
-class _HomeEnvironmentCardState extends State<HomeEnvironmentCard> {
+class _HomeEnvironmentCardState extends State<HomeEnvironmentCard> with WidgetsBindingObserver {
+  Timer? _weatherTimer;
+  bool _weatherBusy = false;
+  bool _foreground = true;
   double? _outsideTemperature;
   double? _roomTemperature;
   double? _roomHumidity;
@@ -30,7 +37,30 @@ class _HomeEnvironmentCardState extends State<HomeEnvironmentCard> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+    _startWeatherTimer();
+  }
+
+  void _startWeatherTimer() {
+    _weatherTimer?.cancel();
+    if (_foreground) {
+      _weatherTimer = Timer.periodic(const Duration(minutes: 15), (_) => _loadWeather());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _startWeatherTimer();
+    if (_foreground) _loadWeather();
+  }
+
+  @override
+  void dispose() {
+    _weatherTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -40,42 +70,77 @@ class _HomeEnvironmentCardState extends State<HomeEnvironmentCard> {
   }
 
   Future<void> _loadWeather() async {
+    if (_weatherBusy || !_foreground) return;
+    _weatherBusy = true;
     try {
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
+      final selected = await WeatherService.instance.loadSelectedLocation(database: widget.database);
+      double latitude, longitude;
+      String source;
+      if (selected != null) {
+        latitude = selected.latitude;
+        longitude = selected.longitude;
+        source = selected.label;
+      } else {
+        var permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) {
+          permission = await Geolocator.requestPermission();
+        }
+        if (permission == LocationPermission.denied ||
+            permission == LocationPermission.deniedForever ||
+            !await Geolocator.isLocationServiceEnabled()) {
+          if (mounted) {
+            setState(() {
+              _outsideTemperature = null;
+              _weatherUpdated = null;
+              _weatherStatus = 'Выберите город или разрешите геолокацию iPhone';
+            });
+            widget.onWeatherChanged?.call(WeatherAtmosphere.unknown);
+          }
+          return;
+        }
+        final position = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 15)),
+        );
+        latitude = position.latitude;
+        longitude = position.longitude;
+        source = 'По геолокации iPhone';
       }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever ||
-          !await Geolocator.isLocationServiceEnabled()) {
-        if (mounted) setState(() => _weatherStatus = 'Разрешите геолокацию iPhone');
-        return;
-      }
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 15)),
-      );
       final uri = Uri.https('api.open-meteo.com', '/v1/forecast', {
-        'latitude': position.latitude.toStringAsFixed(5),
-        'longitude': position.longitude.toStringAsFixed(5),
-        'current': 'temperature_2m',
+        'latitude': latitude.toStringAsFixed(5),
+        'longitude': longitude.toStringAsFixed(5),
+        'current': 'temperature_2m,weather_code',
         'temperature_unit': 'celsius',
-        'timezone': 'auto',
+        'timezone': 'UTC',
       });
       final response = await http.get(uri).timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) throw Exception('HTTP ${response.statusCode}');
       final decoded = jsonDecode(response.body);
       final current = decoded is Map ? decoded['current'] : null;
       final value = current is Map ? current['temperature_2m'] : null;
-      final measured = current is Map && current['time'] is String
-          ? DateTime.tryParse(current['time'] as String) : null;
-      if (value is! num || !value.toDouble().isFinite) throw const FormatException('Нет текущей температуры');
-      if (mounted) setState(() {
-        _outsideTemperature = value.toDouble();
-        _weatherUpdated = measured ?? DateTime.now();
-        _weatherStatus = 'По геолокации iPhone';
-      });
+      final code = current is Map ? current['weather_code'] : null;
+      final rawTime = current is Map ? current['time'] : null;
+      final measured = rawTime is String ? DateTime.tryParse(rawTime.endsWith('Z') ? rawTime : '${rawTime}Z') : null;
+      final fresh = measured != null && DateTime.now().toUtc().difference(measured).abs() <= const Duration(hours: 2);
+      if (!fresh) throw const FormatException('Нет свежих погодных данных');
+      if (mounted) {
+        setState(() {
+          _outsideTemperature = value is num && value.toDouble().isFinite ? value.toDouble() : null;
+          _weatherUpdated = measured!.toLocal();
+          _weatherStatus = '$source · Open-Meteo';
+        });
+        widget.onWeatherChanged?.call(weatherAtmosphereForCode(code));
+      }
     } catch (_) {
-      if (mounted) setState(() => _weatherStatus = 'Погодные данные недоступны');
+      if (mounted) {
+        setState(() {
+          _outsideTemperature = null;
+          _weatherUpdated = null;
+          _weatherStatus = 'Погодные данные недоступны';
+        });
+        widget.onWeatherChanged?.call(WeatherAtmosphere.unknown);
+      }
+    } finally {
+      _weatherBusy = false;
     }
   }
 

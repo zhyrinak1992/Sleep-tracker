@@ -16,6 +16,7 @@ void main() {
       events: '31', rating: '—', onMorningReport: () => morning++,
       onDetails: () => details++,
     ))));
+    expect(find.byKey(const ValueKey('latest-night-glass')), findsOneWidget);
     expect(find.text('29 ноября, 12:46'), findsOneWidget);
     expect(find.text('—'), findsNWidgets(4));
     expect(find.text('31'), findsOneWidget);
@@ -34,7 +35,7 @@ void main() {
       child: BedtimeOrb(onPressed: () => starts++),
     ))));
     await tester.pumpAndSettle();
-    expect(find.text('Готовы ко сну?'), findsOneWidget);
+    expect(find.text('Готовы ко сну?'), findsNothing);
     expect(find.text('Ложусь спать'), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
     final button = find.byKey(const ValueKey('bedtime-orb-button'));

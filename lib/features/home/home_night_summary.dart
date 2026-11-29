@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -19,7 +20,20 @@ class LatestNightSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
+        child: Container(
+          key: const ValueKey('latest-night-glass'),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0x66D8C4FF)),
+            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+              colors: [Color(0x422C3458), Color(0x66171B3B)]),
+          ),
+          child: Column(
       key: const ValueKey('latest-night-summary'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -70,6 +84,9 @@ class LatestNightSummary extends StatelessWidget {
               label: const Text('Подробный отчёт')),
         ],
       ],
+          ),
+        ),
+      ),
     );
   }
 
