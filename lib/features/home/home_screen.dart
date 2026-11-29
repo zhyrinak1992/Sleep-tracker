@@ -20,6 +20,7 @@ import '../../widgets/storage_warning_banner.dart';
 import 'home_environment_card.dart';
 import 'moonrise_backdrop.dart';
 import 'home_night_summary.dart';
+import 'bedtime_orb.dart';
 
 class NightSessionScreen extends StatefulWidget {
   const NightSessionScreen({super.key, required this.database, required this.session, this.animateEntrance = true});
@@ -649,6 +650,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         children: [
           HomeEnvironmentCard(database: widget.database),
           const StorageWarningBanner(),
+          if (_open == null)
+            BedtimeOrb(onPressed: _loading ? null : _toggleSession)
+          else
           Container(
             constraints: const BoxConstraints(minHeight: 130),
             decoration: BoxDecoration(
@@ -665,18 +669,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         const SizedBox(height: 2),
-                        Text(_open == null ? 'Готовы ко сну?' : 'Ночная запись идёт',
+                        const Text('Ночная запись идёт',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700,
+                          style: TextStyle(fontSize: 25, fontWeight: FontWeight.w700,
                             letterSpacing: .1, color: Colors.white)),
-                        if (_open == null)
-                          const BedtimeIllustration()
-                        else ...[
-                          const SizedBox(height: 8),
-                          Text('Начало: ${DateFormat('HH:mm').format(_open!.startedAt)}',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Color(0xFFC8BEDF), fontSize: 13)),
-                        ],
+                        const SizedBox(height: 8),
+                        Text('Начало: ${DateFormat('HH:mm').format(_open!.startedAt)}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Color(0xFFC8BEDF), fontSize: 13)),
                         const SizedBox(height: 10),
                         SizedBox(
                           width: double.infinity,
@@ -691,8 +691,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             ),
                             child: FilledButton.icon(
                               onPressed: _loading ? null : _toggleSession,
-                              icon: Icon(_open == null ? Icons.bed_outlined : Icons.stop_rounded, size: 24),
-                              label: Text(_open == null ? 'Ложусь спать' : 'Завершить запись'),
+                              icon: const Icon(Icons.stop_rounded, size: 24),
+                              label: const Text('Завершить запись'),
                               style: FilledButton.styleFrom(
                                 backgroundColor: Colors.transparent,
                                 disabledBackgroundColor: Colors.transparent,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:sleep_tracker/features/home/home_night_summary.dart';
+import 'package:sleep_tracker/features/home/bedtime_orb.dart';
 
 void main() {
   setUpAll(() async => initializeDateFormatting('ru'));
@@ -26,13 +27,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('bedtime illustration respects reduced motion and disposes', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: MediaQuery(
-      data: MediaQueryData(disableAnimations: true),
-      child: BedtimeIllustration(),
+  testWidgets('orb is a circular start button and respects reduced motion', (tester) async {
+    var starts = 0;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: MediaQuery(
+      data: const MediaQueryData(disableAnimations: true),
+      child: BedtimeOrb(onPressed: () => starts++),
     ))));
     await tester.pumpAndSettle();
-    expect(find.byType(BedtimeIllustration), findsOneWidget);
+    expect(find.text('Готовы ко сну?'), findsOneWidget);
+    expect(find.text('Ложусь спать'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+    final button = find.byKey(const ValueKey('bedtime-orb-button'));
+    final size = tester.getSize(button);
+    expect(size.width, size.height);
+    await tester.tap(button);
+    expect(starts, 1);
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('orb cannot start while its callback is disabled', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: MediaQuery(
+      data: MediaQueryData(disableAnimations: true),
+      child: BedtimeOrb(onPressed: null),
+    ))));
+    final ink = tester.widget<InkWell>(find.byKey(const ValueKey('bedtime-orb-button')));
+    expect(ink.onTap, isNull);
     await tester.pumpWidget(const SizedBox());
     expect(tester.takeException(), isNull);
   });
