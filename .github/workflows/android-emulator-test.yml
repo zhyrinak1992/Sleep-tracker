@@ -1,9 +1,7 @@
 name: Android emulator test build
 
 on:
-  push:
-    branches:
-      - test/android-emulator-windows11
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -28,6 +26,13 @@ jobs:
         with:
           channel: stable
           cache: true
+
+      - name: Prepare approved UI fonts
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ui-font-venv"
+          "$RUNNER_TEMP/ui-font-venv/bin/python" -m pip install fonttools==4.59.0
+          "$RUNNER_TEMP/ui-font-venv/bin/python" tooling/prepare_ui_fonts.py
 
       - name: Generate Android platform files in CI workspace
         run: flutter create --platforms=android --project-name sleep_tracker .

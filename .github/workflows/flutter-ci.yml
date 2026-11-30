@@ -24,6 +24,13 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Prepare approved UI fonts
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ui-font-venv"
+          "$RUNNER_TEMP/ui-font-venv/bin/python" -m pip install fonttools==4.59.0
+          "$RUNNER_TEMP/ui-font-venv/bin/python" tooling/prepare_ui_fonts.py
+
       - name: Resolve dependencies
         run: flutter pub get
       - name: Analyze Dart source

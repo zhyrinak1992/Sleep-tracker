@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'data/notification_service.dart';
 import 'data/audio_observation_service.dart';
-import 'data/climate_polling_policy.dart';
 import 'data/sleep_database.dart';
-import 'data/yandex_smart_home_service.dart';
+import 'data/appearance_settings.dart';
 import 'features/home/home_screen.dart';
 import 'features/home/moonrise_backdrop.dart';
 import 'features/home/weather_atmosphere.dart';
@@ -40,7 +39,7 @@ class SleepTrackerApp extends StatelessWidget {
       ),
     );
 
-    return MaterialApp(
+    return ListenableBuilder(listenable: AppearanceSettings.instance, builder: (context, _) => MaterialApp(
       title: 'Трекер сна',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
@@ -52,7 +51,7 @@ class SleepTrackerApp extends StatelessWidget {
       supportedLocales: const [Locale('ru', 'RU'), Locale('en', 'US')],
       locale: const Locale('ru', 'RU'),
       home: const AppLockGate(child: AppShell()),
-    );
+    ));
   }
 }
 
@@ -73,11 +72,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   final _database = SleepDatabase.instance;
   final List<Widget?> _pages = List<Widget?>.filled(6, null);
   Timer? _cleanupTimer;
-  Timer? _climateTimer;
-  bool _climateRefreshInProgress = false;
-  bool _appInBackground = false;
-  bool _appDetached = false;
-
   Widget _createPage(int index) {
     switch (index) {
       case 0:
@@ -101,8 +95,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    AudioObservationService.instance.observing.addListener(_syncClimatePolling);
-    AudioObservationService.instance.paused.addListener(_syncClimatePolling);
     _cleanupTimer = Timer.periodic(const Duration(minutes: 30), (_) {
       _cleanupAudio();
       _cleanupTrash();
@@ -110,7 +102,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _generateClosedPeriodicReports();
     });
     _cleanupTrash();
-    _startClimatePolling();
     _ensureNightReminders();
     _generateClosedHealthTagReports();
     _generateClosedPeriodicReports();
@@ -134,43 +125,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
-  void _startClimatePolling() {
-    if (_climateTimer != null) {
-      _refreshClimate();
-      return;
-    }
-    _refreshClimate();
-    _climateTimer = Timer.periodic(const Duration(minutes: 15), (_) => _refreshClimate());
-  }
-
-  void _syncClimatePolling() {
-    if (!_appInBackground) {
-      _startClimatePolling();
-      return;
-    }
-    final keepPollingForActiveNight = !_appDetached &&
-        shouldKeepClimatePollingInBackground(
-          audioObservationActive: AudioObservationService.instance.observing.value,
-          audioObservationPaused: AudioObservationService.instance.paused.value,
-        );
-    if (keepPollingForActiveNight) {
-      _startClimatePolling();
-    } else {
-      _stopClimatePolling();
-    }
-  }
-
-  void _stopClimatePolling() {
-    _climateTimer?.cancel();
-    _climateTimer = null;
-  }
-
   @override
   void dispose() {
     _cleanupTimer?.cancel();
-    _stopClimatePolling();
-    AudioObservationService.instance.observing.removeListener(_syncClimatePolling);
-    AudioObservationService.instance.paused.removeListener(_syncClimatePolling);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -212,36 +169,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       debugPrint('Periodic report generation failed: $error\\n$stackTrace');
     }
   }
-  Future<void> _refreshClimate() async {
-    if (_climateRefreshInProgress) return;
-    _climateRefreshInProgress = true;
-    try {
-      await YandexSmartHomeService.instance.refreshConfiguredDeviceIfNeeded();
-    } catch (error, stackTrace) {
-      debugPrint('Yandex climate sampling failed: $error\\n$stackTrace');
-    } finally {
-      _climateRefreshInProgress = false;
-    }
-  }
-
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _appInBackground = false;
-      _appDetached = false;
-      _startClimatePolling();
       _cleanupAudio();
       _cleanupTrash();
       _ensureNightReminders();
       _generateClosedHealthTagReports();
       _generateClosedPeriodicReports();
-    } else if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
-      _appInBackground = true;
-      _appDetached = state == AppLifecycleState.detached;
-      _syncClimatePolling();
     }
   }
 

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'dart:io';
 
@@ -14,7 +13,7 @@ import '../../data/pdf_report_service.dart';
 import '../../data/sleep_database.dart';
 import 'storage_management_panel.dart';
 import '../../data/notification_service.dart';
-import '../../data/yandex_smart_home_service.dart';
+import 'appearance_panel.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/section_card.dart';
 import '../../widgets/screen_header.dart';
@@ -29,9 +28,6 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _busy = false;
   bool _healthConnected = false;
-  YandexHomeSnapshot? _yandexHome;
-  String? _selectedYandexDeviceId;
-  bool _yandexConnected = false;
   ComparisonSuggestionFrequency? _comparisonFrequency;
   bool _savingComparisonFrequency = false;
 
@@ -39,7 +35,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     _loadHealthOnboarding();
-    _loadYandexConnection();
     _loadComparisonSuggestionFrequency();
   }
 
@@ -69,139 +64,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } finally {
       if (mounted) setState(() => _savingComparisonFrequency = false);
     }
-  }
-
-  Future<void> _loadYandexConnection() async {
-    final service = YandexSmartHomeService.instance;
-    final connected = await service.isConnected;
-    final selected = await SleepDatabase.instance.getAppMetadata('yandex_selected_device_id');
-    if (!mounted) return;
-    setState(() { _yandexConnected = connected; _selectedYandexDeviceId = selected; });
-    if (connected) await _loadYandexHome();
-  }
-
-  Future<void> _connectYandex() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      final service = YandexSmartHomeService.instance;
-      final authorization = await service.requestCodeAuthorization();
-      if (!mounted) return;
-      var enteredCode = '';
-      final code = await showDialog<String>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (context, update) => AlertDialog(
-            scrollable: true,
-            title: const Text('Подтверждение в Яндексе'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Откройте Яндекс, выберите нужный аккаунт и разрешите только просмотр устройств. Яндекс покажет одноразовый код подтверждения. Скопируйте его целиком, вернитесь сюда и вставьте код.'),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: () async {
-                    final opened = await launchUrl(
-                      authorization.url,
-                      mode: LaunchMode.externalApplication,
-                    );
-                    if (!opened && dialogContext.mounted) {
-                      ScaffoldMessenger.of(dialogContext).showSnackBar(
-                        const SnackBar(content: Text('Не удалось открыть страницу Яндекса.')),
-                      );
-                    }
-                  },
-                  child: const Text('Открыть Яндекс'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  keyboardType: TextInputType.visiblePassword,
-                  textCapitalization: TextCapitalization.none,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Код из Яндекса'),
-                  onChanged: (value) => update(() => enteredCode = value.trim()),
-                ),
-                const SizedBox(height: 8),
-                const Text('Это одноразовый код, не пароль и не секретный ключ приложения.'),
-              ],
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Отмена')),
-              FilledButton(
-                onPressed: isYandexAuthorizationCodeValid(enteredCode)
-                    ? () => Navigator.pop(dialogContext, enteredCode) : null,
-                child: const Text('Подключить'),
-              ),
-            ],
-          ),
-        ),
-      );
-      if (code == null || !mounted) return;
-      await service.completeCodeAuthorization(authorization, code);
-      final home = await service.fetchHome();
-      final previous = await SleepDatabase.instance.getAppMetadata('yandex_selected_device_id');
-      if (!mounted) return;
-      setState(() {
-        _yandexHome = home;
-        _yandexConnected = true;
-        _selectedYandexDeviceId = home.devices.any((d) => d.id == previous) ? previous : null;
-      });
-      await SleepDatabase.instance.setAppMetadata('yandex_connected', 'true');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Яндекс подключён. Датчиков с температурой или влажностью: ${home.devices.length}.')),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось подключить Яндекс: $error')),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _loadYandexHome() async {
-    try {
-      final home = await YandexSmartHomeService.instance.fetchHome();
-      final previous = _selectedYandexDeviceId ?? await SleepDatabase.instance.getAppMetadata('yandex_selected_device_id');
-      if (!mounted) return;
-      setState(() {
-        _yandexHome = home; _yandexConnected = true;
-        _selectedYandexDeviceId = home.devices.any((d) => d.id == previous) ? previous : null;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось обновить список устройств Яндекса: $error')));
-    }
-  }
-
-  Future<void> _refreshYandexSensor() async {
-    final deviceId = _selectedYandexDeviceId;
-    if (deviceId == null) return;
-    setState(() => _busy = true);
-    try {
-      final activeSession = await SleepDatabase.instance.getOpenSession();
-      final count = await YandexSmartHomeService.instance.refreshSelectedDevice(deviceId: deviceId, sessionId: activeSession?.id);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(count == 0
-        ? 'Новых измерений нет: датчик не передал обновлённые значения температуры или влажности.'
-        : 'Получено и сохранено новых измерений: $count.')));
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось получить показания датчика: $error')));
-    } finally { if (mounted) setState(() => _busy = false); }
-  }
-
-  Future<void> _disconnectYandex() async {
-    await YandexSmartHomeService.instance.disconnect();
-    await SleepDatabase.instance.setAppMetadata('yandex_connected', 'false');
-    await SleepDatabase.instance.setAppMetadata('yandex_selected_device_id', '');
-    if (!mounted) return;
-    setState(() { _yandexConnected = false; _yandexHome = null; _selectedYandexDeviceId = null; });
   }
 
   @override
@@ -595,7 +457,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         subtitle: 'Безопасность, источники данных и резервные копии',
         icon: Icons.tune_rounded,
       ),
-      const SizedBox(height: 0),
+      const AppearancePanel(),
+      const SizedBox(height: 12),
       SectionCard(child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -717,46 +580,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       )),
       const SizedBox(height: 12),
 
-      SectionCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const Expanded(child: Text('Яндекс Умный дом — климат спальни', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17))),
-          Icon(_yandexConnected ? Icons.check_circle : Icons.home_outlined, color: _yandexConnected ? AppTheme.teal : AppTheme.muted),
-        ]),
-        const SizedBox(height: 8),
-        const Text('Подключение через подтверждение в Яндексе. Sleep Tracker получает только доступные значения температуры и влажности, сохраняет измерения локально и не управляет устройствами. Запрашивается исключительно разрешение iot:view; iot:control не используется.',
-          style: TextStyle(color: AppTheme.muted, height: 1.45)),
-        const SizedBox(height: 12),
-        if (!_yandexConnected) ...[
-          SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _busy ? null : _connectYandex,
-            icon: const Icon(Icons.link), label: Text(_busy ? 'Ожидание подтверждения…' : 'Подключить аккаунт Яндекса'))),
-          const SizedBox(height: 6),
-          const Text('Токен доступа и токен обновления хранятся в iOS Keychain и не включаются в резервную копию.',
-            style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
-        ] else ...[
-          Row(children: [
-            Expanded(child: Text('Найдено датчиков: ${_yandexHome?.devices.length ?? 0}')),
-            IconButton(onPressed: _busy ? null : _loadYandexHome, icon: const Icon(Icons.refresh), tooltip: 'Обновить список'),
-          ]),
-          if ((_yandexHome?.devices.isEmpty ?? true))
-            const Text('Яндекс не вернул датчики с доступными для чтения температурой или влажностью.', style: TextStyle(color: AppTheme.muted)),
-          ...?_yandexHome?.devices.map((device) => RadioListTile<String>(
-            contentPadding: EdgeInsets.zero, value: device.id, groupValue: _selectedYandexDeviceId,
-            onChanged: _busy ? null : (value) async {
-              setState(() => _selectedYandexDeviceId = value);
-              await SleepDatabase.instance.setAppMetadata('yandex_selected_device_id', value ?? '');
-            },
-            title: Text(device.name),
-            subtitle: Text('${device.roomName ?? 'Комната не указана'} · ${device.online ? 'в сети' : 'не в сети'} · ${[if (device.hasTemperature) 'температура', if (device.hasHumidity) 'влажность'].join(', ')}'),
-          )),
-          SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _busy || _selectedYandexDeviceId == null ? null : _refreshYandexSensor,
-            icon: const Icon(Icons.thermostat), label: const Text('Получить актуальные показания'))),
-          SizedBox(width: double.infinity, child: TextButton.icon(onPressed: _busy ? null : _connectYandex,
-            icon: const Icon(Icons.link), label: const Text('Переподключить аккаунт Яндекса'))),
-          SizedBox(width: double.infinity, child: TextButton.icon(onPressed: _busy ? null : _disconnectYandex,
-            icon: const Icon(Icons.link_off), label: const Text('Отключить Яндекс'))),
-        ],
-      ])),
-      const SizedBox(height: 12),
       SectionCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Аудиособытия', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         const SizedBox(height: 8),

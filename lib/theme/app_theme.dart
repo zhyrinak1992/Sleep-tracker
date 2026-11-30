@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../data/appearance_settings.dart';
 
 class AppTheme {
   static const background = Color(0xFF090D25);
@@ -17,7 +18,11 @@ class AppTheme {
       error: Color(0xFFFF8A8A),
     );
 
-    return ThemeData(
+    final appearance = AppearanceSettings.instance;
+    final family = appearance.font.family;
+    final heading = appearance.font.headingFamily;
+    final base = ThemeData(
+      fontFamily: family,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: background,
       colorScheme: scheme,
@@ -167,5 +172,18 @@ class AppTheme {
       ),
       useMaterial3: true,
     );
+    final text = base.textTheme;
+    TextStyle? head(TextStyle? style) => style?.copyWith(fontFamily: heading,
+      fontWeight: appearance.font == InterfaceFont.notoLight ? FontWeight.w300 : FontWeight.w600,
+      letterSpacing: appearance.font == InterfaceFont.notoLight ? .1 : -.3);
+    TextStyle? body(TextStyle? style) => style?.copyWith(fontFamily: family,
+      fontWeight: appearance.font == InterfaceFont.notoLight ? FontWeight.w300 : FontWeight.w400,
+      letterSpacing: 0);
+    return base.copyWith(textTheme: text.copyWith(
+      displayLarge: head(text.displayLarge), displayMedium: head(text.displayMedium), displaySmall: head(text.displaySmall),
+      headlineLarge: head(text.headlineLarge), headlineMedium: head(text.headlineMedium), headlineSmall: head(text.headlineSmall),
+      titleLarge: head(text.titleLarge), titleMedium: head(text.titleMedium),
+      bodyLarge: body(text.bodyLarge), bodyMedium: body(text.bodyMedium), bodySmall: body(text.bodySmall),
+    ));
   }
 }

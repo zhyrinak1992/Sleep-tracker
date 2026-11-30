@@ -494,11 +494,9 @@ class _ClimateSummary extends StatelessWidget {
 
   Future<List<Map<String, Object?>>> _loadSamples() async {
     final selectedDevice = await database.getAppMetadata('yandex_selected_device_id');
-    if (selectedDevice == null || selectedDevice.isEmpty) return const [];
-    return database.getClimateSamples(
-      deviceId: selectedDevice,
-      from: DateTime.now().subtract(const Duration(days: 30)),
-    );
+    final all = await database.getClimateSamples(from: DateTime.now().subtract(const Duration(days: 30)));
+    final device = selectedDevice != null && selectedDevice.isNotEmpty ? selectedDevice : (all.isEmpty ? null : all.last['device_id']);
+    return device == null ? const [] : all.where((row) => row['device_id'] == device).toList();
   }
 
   @override
@@ -517,13 +515,13 @@ class _ClimateSummary extends StatelessWidget {
       return SectionCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Микроклимат спальни', style: TextStyle(fontWeight: FontWeight.w600)),
         const SizedBox(height: 5),
-        const Text('Показания выбранного датчика за последние 30 дней', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+        const Text('История сохранённых показаний за последние 30 дней', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
         const SizedBox(height: 12),
         _ClimateMetricLine(title: 'Температура', summary: temperature, samples: samples, metricType: 'temperature'),
         const Divider(height: 18, color: AppTheme.surfaceLight),
         _ClimateMetricLine(title: 'Влажность', summary: humidity, samples: samples, metricType: 'humidity'),
         const SizedBox(height: 8),
-        Text('Всего измерений: ${samples.length}. Новые значения появляются при доступности датчика и работе приложения. Отсутствующие интервалы не заполняются искусственными данными.',
+        Text('Всего измерений: ${samples.length}. Автоматический сбор с датчика отключён; исторические измерения сохранены. Отсутствующие интервалы не заполняются искусственными данными.',
           style: const TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.4)),
       ]));
     },

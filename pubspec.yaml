@@ -52,7 +52,48 @@ flutter:
   assets:
     - assets/fonts/NotoSans-Regular.ttf
     - assets/fonts/NotoSans-Bold.ttf
+    - assets/fonts/ui/NotoUi-OFL.txt
+    - assets/fonts/ui/InterUi-OFL.txt
+    - assets/fonts/ui/NotoSerifUi-OFL.txt
     - assets/moonrise/lake-still.webp
     - assets/moonrise/lake-motion.webp
     - assets/moonrise/moon.webp
     - assets/moonrise/bedtime-scene.webp
+
+  fonts:
+    - family: NotoUi
+      fonts:
+        - asset: assets/fonts/ui/NotoUi-300.ttf
+          weight: 300
+        - asset: assets/fonts/ui/NotoUi-400.ttf
+          weight: 400
+        - asset: assets/fonts/ui/NotoUi-500.ttf
+          weight: 500
+        - asset: assets/fonts/ui/NotoUi-600.ttf
+          weight: 600
+        - asset: assets/fonts/ui/NotoUi-700.ttf
+          weight: 700
+    - family: InterUi
+      fonts:
+        - asset: assets/fonts/ui/InterUi-300.ttf
+          weight: 300
+        - asset: assets/fonts/ui/InterUi-400.ttf
+          weight: 400
+        - asset: assets/fonts/ui/InterUi-500.ttf
+          weight: 500
+        - asset: assets/fonts/ui/InterUi-600.ttf
+          weight: 600
+        - asset: assets/fonts/ui/InterUi-700.ttf
+          weight: 700
+    - family: NotoSerifUi
+      fonts:
+        - asset: assets/fonts/ui/NotoSerifUi-300.ttf
+          weight: 300
+        - asset: assets/fonts/ui/NotoSerifUi-400.ttf
+          weight: 400
+        - asset: assets/fonts/ui/NotoSerifUi-500.ttf
+          weight: 500
+        - asset: assets/fonts/ui/NotoSerifUi-600.ttf
+          weight: 600
+        - asset: assets/fonts/ui/NotoSerifUi-700.ttf
+          weight: 700
