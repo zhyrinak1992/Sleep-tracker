@@ -33,12 +33,12 @@ class _AppearanceScreen extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       children: [SectionCard(child: Column(children: [
         ListTile(leading: const Icon(Icons.text_fields, color: AppTheme.teal),
-          title: const Text('Шрифты'), subtitle: Text(_appearance.font.label),
+          title: const Text('Шрифты'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _open(context, const _FontScreen())),
         const Divider(),
         ListTile(leading: const Icon(Icons.dashboard_outlined, color: AppTheme.teal),
-          title: const Text('Верхняя панель'), subtitle: const Text('4 показателя'),
+          title: const Text('Показатели'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _open(context, const _MetricsScreen())),
       ]))],
@@ -103,7 +103,7 @@ class _MetricsScreenState extends State<_MetricsScreen> {
   }
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Верхняя панель')),
+    appBar: AppBar(title: const Text('Показатели')),
     body: ListenableBuilder(listenable: _appearance, builder: (context, _) => ListView(
       padding: const EdgeInsets.all(20), children: [
         SectionCard(child: Row(children: [

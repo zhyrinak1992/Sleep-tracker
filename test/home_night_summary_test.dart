@@ -20,6 +20,7 @@ void main() {
       inBed: '8 ч', onset: '23:00', wake: '07:00', events: '2', rating: '—',
       phaseMinutes: const {'REM': 60, 'Основной': 120, 'Сон без уточнения': 30},
     ))));
+    expect(find.byKey(const ValueKey('sleep-phase-semicircle')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('sleep-phase-info')));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
@@ -56,7 +57,9 @@ void main() {
     expect(find.text('29 ноября, 12:46'), findsOneWidget);
     expect(find.text('—'), findsNWidgets(4));
     expect(find.text('31'), findsOneWidget);
-    expect(find.text('Нет достоверных данных'), findsNothing);
+    expect(find.text('Нет данных о фазах сна'), findsOneWidget);
+    expect(find.byKey(const ValueKey('sleep-phase-semicircle')), findsNothing);
+    expect(find.byKey(const ValueKey('sleep-phase-info')), findsOneWidget);
     await tester.tap(find.text('Заполнить утренний отчёт'));
     await tester.tap(find.text('Подробный отчёт'));
     expect(morning, 1);

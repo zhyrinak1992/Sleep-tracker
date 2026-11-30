@@ -24,17 +24,17 @@ class LatestNightSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(26),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
         child: Container(
           key: const ValueKey('latest-night-glass'),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0x40D8C4FF)),
-            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-              colors: [Color(0x362C3458), Color(0x58171B3B)]),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: const Color(0x88D8C4FF), width: 1),
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [Color(0x90404B83), Color(0xA01C234B), Color(0x904C3D7E)]),
           ),
           child: Column(
       key: const ValueKey('latest-night-summary'),
@@ -42,7 +42,7 @@ class LatestNightSummary extends StatelessWidget {
       children: [
         Row(children: [
           Expanded(child: Text('Последняя ночь', style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontSize: 23, color: Colors.white))),
+            fontSize: 23, color: Colors.white, fontStyle: FontStyle.italic))),
           if (date != null) Text(DateFormat('d MMMM, HH:mm', 'ru').format(date!),
             style: const TextStyle(fontSize: 12, color: _muted)),
         ]),
@@ -58,23 +58,38 @@ class LatestNightSummary extends StatelessWidget {
             sleepDuration: isOpen ? 'Наблюдение идёт' : sleepDuration,
             isOpen: isOpen, minutes: phaseMinutes, coverage: phaseCoverage,
           ),
-          const SizedBox(height: 8),
-          Row(children: [
+          const SizedBox(height: 12),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _NightFact(icon: Icons.bedtime_outlined, label: 'Засыпание', value: onset),
-            _NightFact(icon: Icons.wb_sunny_outlined, label: 'Пробуждение', value: wake),
+            const SizedBox(width: 6),
+            _NightFact(icon: Icons.wb_twilight, label: 'Пробуждение', value: wake),
+            const SizedBox(width: 6),
             _NightFact(icon: Icons.bed_outlined, label: 'В постели', value: inBed),
           ]),
           const SizedBox(height: 12),
+          const Divider(height: 10, color: Color(0x38D8C4FF)),
           Semantics(button: onAudioEvents != null, child: InkWell(
             key: const ValueKey('latest-night-audio'), borderRadius: BorderRadius.circular(12),
             onTap: onAudioEvents, child: _line(Icons.graphic_eq_rounded, 'Звуковые события', events, link: onAudioEvents != null))),
           const Divider(height: 10, color: Color(0x20D8C4FF)),
           _line(Icons.favorite_border_rounded, 'Самочувствие', rating),
-          const SizedBox(height: 8),
+          const Divider(height: 12, color: Color(0x38D8C4FF)),
+          const SizedBox(height: 5),
           if (onMorningReport != null)
-            OutlinedButton.icon(onPressed: onMorningReport,
-              icon: const Icon(Icons.wb_sunny_outlined, size: 17),
-              label: const Text('Заполнить утренний отчёт')),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                  colors: [Color(0x406F629D), Color(0x509C78C3)]),
+                border: Border.all(color: const Color(0x77D8C4FF)),
+                boxShadow: const [BoxShadow(color: Color(0x209F74E5), blurRadius: 10)],
+              ),
+              child: TextButton.icon(onPressed: onMorningReport,
+                style: TextButton.styleFrom(minimumSize: const Size(44, 44),
+                  shape: const StadiumBorder(), foregroundColor: const Color(0xFFEBD7FF)),
+                icon: const Icon(Icons.wb_sunny_outlined, size: 20),
+                label: const Text('Заполнить утренний отчёт', textAlign: TextAlign.center)),
+            ),
           if (onDetails != null)
             TextButton.icon(onPressed: onDetails,
               icon: const Icon(Icons.open_in_new, size: 16),
@@ -88,7 +103,7 @@ class LatestNightSummary extends StatelessWidget {
   }
 
   Widget _line(IconData icon, String label, String value, {bool link = false}) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 6),
+    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
     child: Row(children: [
       Icon(icon, size: 19, color: _lavender),
       const SizedBox(width: 8),
@@ -105,14 +120,23 @@ class _NightFact extends StatelessWidget {
   final String label, value;
   @override
   Widget build(BuildContext context) => Expanded(
-    child: Column(children: [
-      Icon(icon, color: _lavender, size: 22),
-      const SizedBox(height: 4),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 3),
-        child: FittedBox(fit: BoxFit.scaleDown, child: Text(value,
-          maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)))),
-      Text(label, textAlign: TextAlign.center, style: const TextStyle(color: _muted, fontSize: 10)),
-    ]),
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: const Color(0x66D8C4FF)),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: [Color(0x456F659F), Color(0x25342D62), Color(0x456B509A)]),
+      ),
+      child: Column(children: [
+        Icon(icon, color: _lavender, size: 24),
+        const SizedBox(height: 5),
+        FittedBox(fit: BoxFit.scaleDown, child: Text(value,
+          maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600))),
+        const SizedBox(height: 3),
+        Text(label, textAlign: TextAlign.center, style: const TextStyle(color: _muted, fontSize: 10)),
+      ]),
+    ),
   );
 }
 
@@ -194,39 +218,71 @@ class _PhaseArc extends StatelessWidget {
     );
   }
 
+  Widget _moon() => const SizedBox(width: 42, height: 32, child: Stack(
+    alignment: Alignment.center, children: [
+      Positioned(left: 2, bottom: 0, child: Icon(Icons.nightlight_round, color: _lavender, size: 30,
+        shadows: [Shadow(color: Color(0x88C693F5), blurRadius: 10)])),
+      Positioned(right: 0, top: 0, child: Icon(Icons.auto_awesome, color: Color(0xFFE6BBFF), size: 17)),
+    ],
+  ));
+
+  Widget _info(BuildContext context) => IconButton(
+    key: const ValueKey('sleep-phase-info'),
+    tooltip: 'Информация о фазах сна',
+    onPressed: () => _showInfo(context),
+    icon: const Icon(Icons.info_outline, color: _muted, size: 19),
+  );
+
+  Widget _time() => FittedBox(fit: BoxFit.scaleDown, child: Text(sleepDuration,
+    style: TextStyle(color: Colors.white, fontSize: isOpen ? 18 : 28,
+      fontFamily: AppearanceSettings.instance.font.headingFamily,
+      fontWeight: AppearanceSettings.instance.font == InterfaceFont.notoLight ? FontWeight.w400 : FontWeight.w600)));
+
   @override
   Widget build(BuildContext context) {
     final values = classifiedPhaseMinutes(minutes);
-    return Column(children: [
-      LayoutBuilder(builder: (context, constraints) {
-        final diameter = math.min(constraints.maxWidth - 16, 236.0).clamp(0.0, 236.0).toDouble();
-        return SizedBox(width: diameter, height: diameter / 2 + 20,
-          child: CustomPaint(
-            key: const ValueKey('sleep-phase-semicircle'),
-            painter: _NightArcPainter(values),
-            child: Padding(padding: const EdgeInsets.fromLTRB(17, 15, 17, 6), child: Column(
-              mainAxisAlignment: MainAxisAlignment.end, children: [
-                const Icon(Icons.nightlight_round, color: _lavender, size: 20),
-                const SizedBox(height: 5),
-                FittedBox(fit: BoxFit.scaleDown, child: Text(sleepDuration,
-                  style: TextStyle(color: Colors.white, fontSize: isOpen ? 18 : 30,
-                    fontFamily: AppearanceSettings.instance.font.headingFamily,
-                    fontWeight: AppearanceSettings.instance.font == InterfaceFont.notoLight ? FontWeight.w300 : FontWeight.w600))),
-              ],
-            )),
-          ),
-        );
-      }),
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        const Flexible(child: Text('Продолжительность сна', textAlign: TextAlign.center, style: TextStyle(color: _muted, fontSize: 11))),
-        IconButton(
-          key: const ValueKey('sleep-phase-info'),
-          tooltip: 'Информация о фазах сна',
-          onPressed: () => _showInfo(context),
-          icon: const Icon(Icons.info_outline, color: _muted, size: 15),
-        ),
-      ]),
-    ]);
+    final hasPhases = values.values.any((v) => v > 0);
+    // Compact empty state: keep info available, but never invent phase segments.
+    if (!hasPhases) {
+      return Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Stack(
+        alignment: Alignment.center, children: [
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 42), child: Column(children: [
+            _moon(), const SizedBox(height: 5), _time(),
+            const Text('Продолжительность сна', textAlign: TextAlign.center,
+              style: TextStyle(color: _muted, fontSize: 11)),
+            const SizedBox(height: 3),
+            Text(isOpen ? 'Фазы появятся после наблюдения' : 'Нет данных о фазах сна',
+              textAlign: TextAlign.center, style: const TextStyle(color: _muted, fontSize: 10)),
+          ])),
+          Positioned(right: 0, top: 0, child: _info(context)),
+        ],
+      ));
+    }
+    return Padding(padding: const EdgeInsets.only(top: 5), child: LayoutBuilder(
+      builder: (context, constraints) {
+        final diameter = math.min(constraints.maxWidth - 12, 226.0).clamp(0.0, 226.0).toDouble();
+        return Column(children: [
+          SizedBox(width: constraints.maxWidth, child: Stack(
+            alignment: Alignment.center, children: [
+              SizedBox(width: diameter, height: diameter / 2 + 28,
+                child: CustomPaint(
+                  key: const ValueKey('sleep-phase-semicircle'),
+                  painter: _NightArcPainter(values),
+                  child: Padding(padding: const EdgeInsets.fromLTRB(25, 30, 25, 5), child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end, children: [
+                      _moon(), const SizedBox(height: 3), _time(),
+                    ],
+                  )),
+                ),
+              ),
+              Positioned(right: 0, top: 0, child: _info(context)),
+            ],
+          )),
+          const Text('Продолжительность сна', textAlign: TextAlign.center,
+            style: TextStyle(color: _muted, fontSize: 11)),
+        ]);
+      },
+    ));
   }
 }
 
@@ -235,9 +291,9 @@ class _NightArcPainter extends CustomPainter {
   final Map<String, int> minutes;
   @override
   void paint(Canvas canvas, Size size) {
-    final radius = math.min(size.width / 2 - 9, size.height - 18);
+    final radius = math.min(size.width / 2 - 15, size.height - 28);
     if (radius <= 0) return;
-    final bounds = Rect.fromCircle(center: Offset(size.width / 2, radius + 9), radius: radius);
+    final bounds = Rect.fromCircle(center: Offset(size.width / 2, radius + 15), radius: radius);
     final total = minutes.values.fold<int>(0, (a, b) => a + b);
     if (total <= 0) {
       canvas.drawArc(bounds, math.pi, math.pi, false, Paint()
@@ -246,17 +302,37 @@ class _NightArcPainter extends CustomPainter {
       return;
     }
     var angle = math.pi;
-    for (var i = 0; i < phaseKeys.length; i++) {
+    // The chosen visual order is core → deep → REM → awake. The sweep
+    // remains proportional to the real classified minutes, not the mockup.
+    final segments = <({double start, double sweep, Color color})>[];
+    for (final i in [3, 2, 1, 0]) {
       final sweep = math.pi * (minutes[phaseKeys[i]] ?? 0) / total;
       if (sweep <= 0) continue;
-      final color = _phaseColors[i];
-      canvas.drawArc(bounds, angle, sweep, false, Paint()
-        ..style = PaintingStyle.stroke..strokeWidth = 6
-        ..color = color.withValues(alpha: .38)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
-      canvas.drawArc(bounds, angle, sweep, false, Paint()
-        ..style = PaintingStyle.stroke..strokeWidth = 3..color = color);
+      segments.add((start: angle, sweep: sweep, color: _phaseColors[i]));
       angle += sweep;
+    }
+    for (final s in segments) {
+      canvas.drawArc(bounds, s.start, s.sweep, false, Paint()
+        ..style = PaintingStyle.stroke..strokeWidth = 19
+        ..color = s.color.withValues(alpha: .42)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+    }
+    for (final s in segments) {
+      final light = Color.lerp(s.color, Colors.white, .22)!;
+      final dark = Color.lerp(s.color, const Color(0xFF32245F), .18)!;
+      canvas.drawArc(bounds, s.start, s.sweep, false, Paint()
+        ..style = PaintingStyle.stroke..strokeWidth = 12
+        ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [light, s.color, dark]).createShader(bounds));
+    }
+    if (segments.isNotEmpty) {
+      // Rounded outer endpoints only; internal segment boundaries remain exact.
+      canvas.drawCircle(Offset(bounds.center.dx - radius, bounds.center.dy), 6,
+        Paint()..color = segments.first.color);
+      canvas.drawCircle(Offset(bounds.center.dx + radius, bounds.center.dy), 6,
+        Paint()..color = segments.last.color);
+      canvas.drawArc(bounds.deflate(4), math.pi, math.pi, false, Paint()
+        ..style = PaintingStyle.stroke..strokeWidth = 1..color = const Color(0x66FFFFFF));
     }
   }
   @override

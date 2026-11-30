@@ -7,7 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageFilter, ImageDraw
 
 SOURCE = Path("assets/sleep_tracker_app_icon.png")
 EXPECTED = "e90c14af6c4ebcb9a154af4d3b90f5b20293ba96b0aec3e771fdd1b34a6f152d"
@@ -21,7 +21,23 @@ def load_icon():
             raise ValueError("Expected approved original 1254x1254 RGB PNG")
         # Remove the painted inner square and dark border, retaining the exact artwork.
         # iOS supplies its own rounded mask. Keep the approved source unchanged.
-        return image.crop((180, 180, 1074, 1074)).convert("RGB").resize((1024, 1024), Image.Resampling.LANCZOS)
+        # Shrink the motif by 20% compared with build 37. Continue the
+        # blue-violet background outward with feathered edge extension,
+        # not a black frame or a new drawn icon mask.
+        inner = image.crop((180, 180, 1074, 1074)).resize((820, 820), Image.Resampling.LANCZOS)
+        pad = 102
+        out = Image.new("RGB", (1024, 1024))
+        out.paste(inner, (pad, pad))
+        out.paste(inner.crop((0, 0, 1, 820)).resize((pad, 820)), (0, pad))
+        out.paste(inner.crop((819, 0, 820, 820)).resize((pad, 820)), (922, pad))
+        out.paste(out.crop((0, pad, 1024, pad + 1)).resize((1024, pad)), (0, 0))
+        out.paste(out.crop((0, 921, 1024, 922)).resize((1024, pad)), (0, 922))
+        out = out.filter(ImageFilter.GaussianBlur(24))
+        mask = Image.new("L", (820, 820))
+        ImageDraw.Draw(mask).rectangle((16, 16, 803, 803), fill=255)
+        mask = mask.filter(ImageFilter.GaussianBlur(8))
+        out.paste(inner, (pad, pad), mask)
+        return out
 
 
 def apply_ios(image):
