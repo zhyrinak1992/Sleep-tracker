@@ -195,7 +195,17 @@ jobs:
         run: flutter test --reporter expanded
 
       - name: Build iOS app without Apple signing
-        run: flutter build ios --release --no-codesign
+        shell: bash
+        run: |
+          APP_VERSION="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -n 1)"
+          if [[ "$APP_VERSION" != *+* ]]; then
+            echo "pubspec.yaml must declare version as name+buildNumber (found: $APP_VERSION)" >&2
+            exit 1
+          fi
+          BUILD_NAME="${APP_VERSION%%+*}"
+          BUILD_NUMBER="${APP_VERSION##*+}"
+          echo "Building Sleep Tracker $BUILD_NAME ($BUILD_NUMBER)"
+          flutter build ios --release --no-codesign --build-name "$BUILD_NAME" --build-number "$BUILD_NUMBER"
 
       - name: Package IPA for AltStore signing
         shell: bash
