@@ -2,6 +2,7 @@ import 'dart:ui' show ImageFilter;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../data/appearance_settings.dart';
 
 const _lavender = Color(0xFFD8C4FF);
 const _muted = Color(0xFFD0C8E6);
@@ -10,13 +11,13 @@ class LatestNightSummary extends StatelessWidget {
   const LatestNightSummary({super.key, required this.loading, required this.date,
     required this.isOpen, required this.sleepDuration, required this.inBed,
     required this.onset, required this.wake, required this.events,
-    required this.rating, this.onMorningReport, this.onDetails});
+    required this.rating, this.onMorningReport, this.onDetails, this.onAudioEvents});
 
   final bool loading;
   final DateTime? date;
   final bool isOpen;
   final String sleepDuration, inBed, onset, wake, events, rating;
-  final VoidCallback? onMorningReport, onDetails;
+  final VoidCallback? onMorningReport, onDetails, onAudioEvents;
 
   @override
   Widget build(BuildContext context) {
@@ -38,8 +39,8 @@ class LatestNightSummary extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(children: [
-          const Expanded(child: Text('Последняя ночь', style: TextStyle(
-            fontSize: 23, fontWeight: FontWeight.w700, color: Colors.white))),
+          Expanded(child: Text('Последняя ночь', style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+            fontSize: 23, color: Colors.white))),
           if (date != null) Text(DateFormat('d MMMM, HH:mm', 'ru').format(date!),
             style: const TextStyle(fontSize: 12, color: _muted)),
         ]),
@@ -60,7 +61,9 @@ class LatestNightSummary extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(isOpen ? 'Наблюдение идёт' : sleepDuration,
                   textAlign: TextAlign.center, style: TextStyle(
-                    color: Colors.white, fontSize: isOpen ? 18 : 30, fontWeight: FontWeight.w600)),
+                    color: Colors.white, fontSize: isOpen ? 18 : 30,
+                    fontFamily: AppearanceSettings.instance.font.headingFamily,
+                    fontWeight: AppearanceSettings.instance.font == InterfaceFont.notoLight ? FontWeight.w300 : FontWeight.w600)),
                 const Text('Продолжительность сна', style: TextStyle(color: _muted, fontSize: 11)),
               ]),
             ),
@@ -72,7 +75,9 @@ class LatestNightSummary extends StatelessWidget {
             _NightFact(icon: Icons.bed_outlined, label: 'В постели', value: inBed),
           ]),
           const SizedBox(height: 12),
-          _line(Icons.graphic_eq_rounded, 'Звуковые события', events),
+          Semantics(button: onAudioEvents != null, child: InkWell(
+            key: const ValueKey('latest-night-audio'), borderRadius: BorderRadius.circular(12),
+            onTap: onAudioEvents, child: _line(Icons.graphic_eq_rounded, 'Звуковые события', events, link: onAudioEvents != null))),
           _line(Icons.favorite_border_rounded, 'Самочувствие', rating),
           if (onMorningReport != null)
             TextButton.icon(onPressed: onMorningReport,
@@ -90,13 +95,14 @@ class LatestNightSummary extends StatelessWidget {
     );
   }
 
-  Widget _line(IconData icon, String label, String value) => Padding(
+  Widget _line(IconData icon, String label, String value, {bool link = false}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 6),
     child: Row(children: [
       Icon(icon, size: 19, color: _lavender),
       const SizedBox(width: 8),
       Expanded(child: Text(label, style: const TextStyle(color: _muted, fontSize: 13))),
       Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+      if (link) const Padding(padding: EdgeInsets.only(left: 5), child: Icon(Icons.chevron_right, size: 18, color: _lavender)),
     ]),
   );
 }

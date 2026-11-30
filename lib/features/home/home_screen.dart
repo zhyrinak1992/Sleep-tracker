@@ -14,6 +14,7 @@ import 'comparison_suggestion_analyzer.dart';
 import 'comparison_suggestion_card.dart';
 import '../../models/sleep_session.dart';
 import '../diary/sleep_session_detail_screen.dart';
+import '../diary/sleep_night_audio_card.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/storage_warning_banner.dart';
 import 'home_environment_card.dart';
@@ -822,6 +823,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             events: _latest == null ? '—' : _latestAudioEventCount.toString(),
             rating: _latest?.morningRating == null ? '—' : '${_latest!.morningRating}/5',
             onMorningReport: _latest != null && !_latest!.isOpen ? _createMorningReport : null,
+            onAudioEvents: _latest == null ? null : () {
+              final session = _latest!;
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => NightAudioScreen(database: widget.database, sessionId: session.id, date: session.startedAt))).then((_) => _refresh());
+            },
             onDetails: _latest == null ? null : () {
               Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => SleepSessionDetailScreen(

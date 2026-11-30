@@ -31,8 +31,8 @@ class HomeHealthMetrics {
           // A zero from an empty/denied HealthKit query is not evidence of zero steps.
           final samples = await _health.getHealthDataFromTypes(types: const [HealthDataType.STEPS], startTime: start, endTime: now);
           if (samples.isNotEmpty) {
-            final int? steps = await _health.getTotalStepsInInterval(start, now);
-            if (steps != null && steps >= 0) result[HomeMetric.steps] = '$steps';
+            final steps = await _health.getTotalStepsInInterval(start, now);
+            if (steps >= 0) result[HomeMetric.steps] = '$steps';
           }
         } catch (_) { /* Missing permission or data. */ }
       }

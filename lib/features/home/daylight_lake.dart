@@ -24,7 +24,7 @@ class DaylightLake extends StatelessWidget {
         duration: reduced ? Duration.zero : const Duration(seconds: 3),
         child: const MoonriseBackdrop(),
         builder: (_, color, child) => ColorFiltered(
-          colorFilter: ColorFilter.mode(color ?? Colors.transparent, BlendMode.screen), child: child),
+          colorFilter: ColorFilter.mode(color ?? Colors.transparent, BlendMode.screen), child: child!),
       ),
       AnimatedSwitcher(duration: reduced ? Duration.zero : const Duration(seconds: 2),
         child: !showSun && !showMoon ? const SizedBox.expand(key: ValueKey('no-celestial-body'))

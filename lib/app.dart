@@ -185,7 +185,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _pages[_index] ??= _createPage(_index);
     final pages = List<Widget>.generate(
       _pages.length,
-      (index) => _pages[index] ?? const SizedBox.shrink(),
+      (index) => TickerMode(enabled: index == _index, child: _pages[index] ?? const SizedBox.shrink()),
     );
 
     return Scaffold(

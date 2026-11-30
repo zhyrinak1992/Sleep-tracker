@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:audioplayers/audioplayers.dart';
-import 'dart:io';
+import '../diary/sleep_night_audio_card.dart';
 
 import '../../data/backup_service.dart';
 import '../../data/backup_restore_planner.dart';
@@ -627,69 +626,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
 
 
-class AudioEventsPanel extends StatefulWidget {
+class AudioEventsPanel extends StatelessWidget {
   const AudioEventsPanel({super.key});
   @override
-  State<AudioEventsPanel> createState() => _AudioEventsPanelState();
-}
-
-class _AudioEventsPanelState extends State<AudioEventsPanel> {
-  final AudioPlayer _player = AudioPlayer();
-  Future<List<Map<String, Object?>>> _load() => SleepDatabase.instance.getAudioEvents();
-  static const categories = <String, String>{
-    'unknown': 'Неопределённый звук', 'snore': 'Храп', 'cough': 'Кашель',
-    'speech': 'Разговор', 'laugh': 'Смех', 'groan': 'Стон', 'sobbing': 'Всхлипывания', 'noise': 'Посторонний шум',
-  };
-  @override
-  void dispose() { _player.dispose(); super.dispose(); }
-  @override
-  Widget build(BuildContext context) => SectionCard(child: Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const Text('Сохранённые аудиофрагменты', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-      const SizedBox(height: 8),
-      FutureBuilder<List<Map<String, Object?>>>(future: _load(), builder: (context, snapshot) {
-        if (!snapshot.hasData) return const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator()));
-        final events = snapshot.data!;
-        if (events.isEmpty) return const Text('Пока нет сохранённых аудиособытий.', style: TextStyle(color: AppTheme.muted));
-        return Column(children: events.map((event) {
-          final id = event['id']! as String;
-          final path = event['file_path'] as String?;
-          final category = event['category'] as String? ?? 'unknown';
-          final captured = DateTime.tryParse(event['captured_at'] as String? ?? '')?.toLocal();
-          final captureLabel = captured == null
-              ? 'Дата неизвестна'
-              : '${captured.day.toString().padLeft(2,'0')}.${captured.month.toString().padLeft(2,'0')}.${captured.year} ${captured.hour.toString().padLeft(2,'0')}:${captured.minute.toString().padLeft(2,'0')}';
-          final retentionLabel = path == null || path.isEmpty
-              ? 'аудиофайл удалён по сроку хранения'
-              : 'хранение 7 дней';
-          return ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: IconButton(
-              icon: const Icon(Icons.play_circle_outline),
-              onPressed: path == null || path.isEmpty ? null : () async {
-                if (await File(path).exists()) {
-                  await _player.play(DeviceFileSource(path));
-                } else if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Аудиофайл не найден.')));
-                }
-              },
-            ),
-            title: Text(categories[category] ?? categories['unknown']!),
-            subtitle: Text('$captureLabel · $retentionLabel${event['user_corrected'] == 1 ? ' · исправлено вручную' : event['confidence'] == null ? '' : ' · уверенность ${((event['confidence'] as num).toDouble() * 100).round()}%'}'),
-            trailing: PopupMenuButton<String>(onSelected: (value) async {
-              if (value == 'delete') { await SleepDatabase.instance.deleteAudioEvent(id); final remaining = await SleepDatabase.instance.getAudioEvents(); await NotificationService.instance.scheduleAudioExpiry(remaining.map((row) => DateTime.parse(row['expires_at']! as String))); }
-              else { await SleepDatabase.instance.updateAudioCategory(id, value); }
-              if (mounted) setState(() {});
-            }, itemBuilder: (_) => [
-              ...categories.entries.map((entry) => PopupMenuItem(value: entry.key, child: Text('Категория: ${entry.value}'))),
-              const PopupMenuDivider(),
-              const PopupMenuItem(value: 'delete', child: Text('Удалить фрагмент')),
-            ]),
-            isThreeLine: false,
-          );
-        }).toList());
-      }),
-    ],
-  ));
+  Widget build(BuildContext context) => SleepNightAudioCard(database: SleepDatabase.instance, title: 'Сохранённые аудиофрагменты');
 }

@@ -20,6 +20,8 @@ class AudioObservationService {
   final AudioRecorder _recorder = AudioRecorder();
   StreamSubscription<Uint8List>? _subscription;
   final List<Uint8List> _preRoll = [];
+  final Set<Future<void>> _pendingSaves = {};
+  String? _observationSessionId;
   BytesBuilder? _eventBytes;
   DateTime? _eventStartedAt;
   DateTime? _lastLoudAt;
@@ -39,6 +41,7 @@ class AudioObservationService {
     if (!await _recorder.hasPermission()) {
       throw StateError('Нет разрешения на использование микрофона.');
     }
+    _observationSessionId = (await SleepDatabase.instance.getOpenSession())?.id;
     _preRoll.clear();
     _eventBytes = null;
     _eventStartedAt = null;
@@ -167,13 +170,20 @@ class AudioObservationService {
     final eventDuration = now.difference(_eventStartedAt!);
     final silenceDuration = now.difference(_lastLoudAt!);
     if (silenceDuration >= _silenceToEnd || eventDuration >= _maxClip) {
-      unawaited(_saveCurrentEvent());
+      unawaited(_queueSave());
     }
+  }
+
+  Future<void> _queueSave() async {
+    final task = _saveCurrentEvent();
+    _pendingSaves.add(task);
+    try { await task; } finally { _pendingSaves.remove(task); }
   }
 
   Future<void> _saveCurrentEvent() async {
     final builder = _eventBytes;
     final started = _eventStartedAt;
+    final sessionAtCapture = _observationSessionId;
     if (builder == null || started == null) return;
     _eventBytes = null;
     _eventStartedAt = null;
@@ -191,7 +201,7 @@ class AudioObservationService {
       path = p.join(audioDir.path, 'event_$eventId.wav');
       final wav = _wavFile(pcm, _sampleRate, 1, 16);
       await File(path).writeAsBytes(wav, flush: true);
-      final sessionId = await SleepDatabase.instance.getSessionIdForTimestamp(started);
+      final sessionId = await SleepDatabase.instance.getSessionIdForTimestamp(started) ?? sessionAtCapture;
       await SleepDatabase.instance.saveAudioEvent(
         id: eventId, sessionId: sessionId, filePath: path,
         category: 'unknown', capturedAt: started,
@@ -203,7 +213,7 @@ class AudioObservationService {
       // fails, preserve the already indexed clip for later review/backup.
       try {
         final classification = await SoundClassificationService.instance.classifyFile(path);
-        if (classification.category != 'unknown') {
+        if (classification.available) {
           await SleepDatabase.instance.updateAudioClassification(
             eventId, classification.category, classification.confidence);
         }
@@ -282,7 +292,10 @@ class AudioObservationService {
   }
 
   Future<void> stopObservation() async {
-    if (!_observing) return;
+    if (!_observing) {
+      await Future.wait(_pendingSaves.toList());
+      return;
+    }
     _observing = false;
     observing.value = false;
     _paused = false;
@@ -292,6 +305,8 @@ class AudioObservationService {
     _subscription = null;
     try { await _recorder.stop(); } catch (_) {}
     if (_eventBytes != null) await _saveCurrentEvent();
+    await Future.wait(_pendingSaves.toList());
+    _observationSessionId = null;
     _preRoll.clear();
   }
 

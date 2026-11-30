@@ -89,9 +89,16 @@ jobs:
           source = app.read_text()
           if "import SoundAnalysis" not in source:
               source = source.replace("import UIKit", "import UIKit\nimport SoundAnalysis")
-          hook = "GeneratedPluginRegistrant.register(with: self)"
-          registration = """GeneratedPluginRegistrant.register(with: self)
-              let registrar = self.registrar(forPlugin: "SoundAnalysisBridge")!
+          modern = "GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)"
+          legacy = "GeneratedPluginRegistrant.register(with: self)"
+          if modern in source:
+              hook, registry = modern, "engineBridge.pluginRegistry"
+          elif legacy in source:
+              hook, registry = legacy, "self"
+          else:
+              raise SystemExit("Cannot register SoundAnalysis: unknown Flutter AppDelegate template")
+          registration = hook + """
+              let registrar = REGISTRY.registrar(forPlugin: "SoundAnalysisBridge")!
               let channel = FlutterMethodChannel(name: "ru.sleeptracker/sound_classifier", binaryMessenger: registrar.messenger())
               let classifier = SoundAnalysisBridge()
               channel.setMethodCallHandler { call, result in
@@ -100,8 +107,12 @@ jobs:
                   }
                   classifier.classify(path: path, completion: result)
               }"""
-          if hook in source and "SoundAnalysisBridge()" not in source:
-              source = source.replace(hook, registration)
+          registration = registration.replace("REGISTRY", registry)
+          if "SoundAnalysisBridge()" in source:
+              raise SystemExit("Unexpected duplicate SoundAnalysis registration")
+          source = source.replace(hook, registration, 1)
+          if "ru.sleeptracker/sound_classifier" not in source:
+              raise SystemExit("SoundAnalysis channel registration missing")
           source += r'''
 
           private final class SoundAnalysisObserver: NSObject, SNResultsObserving {
@@ -147,19 +158,19 @@ jobs:
                       }
                       analyzer.analyze { success in observer.finish(success) }
                   } catch {
-                      completion(FlutterError(code: "SOUND_ANALYSIS_FAILED", message: error.localizedDescription, details: nil))
+                      completion(FlutterError(code: "SOUND_ANALYSIS_FAILED", message: "SoundAnalysis could not analyze the local audio file", details: nil))
                   }
               }
 
               private static func mapLabel(_ label: String) -> String {
-                  let value = label.lowercased()
+                  let value = label.lowercased().replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: "-", with: " ")
                   if value.contains("snor") { return "snore" }
                   if value.contains("cough") { return "cough" }
                   if value.contains("laugh") { return "laugh" }
-                  if value.contains("speech") || value.contains("talking") || value.contains("conversation") || value.contains("human voice") { return "speech" }
+                  if value.contains("speech") || value.contains("talking") || value.contains("conversation") || value.contains("whisper") { return "speech" }
                   if value.contains("groan") || value.contains("moan") { return "groan" }
                   if value.contains("sob") || value.contains("cry") { return "sobbing" }
-                  if value.contains("noise") || value.contains("traffic") || value.contains("wind") { return "noise" }
+                  if value.contains("noise") || value.contains("traffic") || value.contains("wind") || value.contains("door slam") || value.contains("knock") { return "noise" }
                   return "unknown"
               }
           }

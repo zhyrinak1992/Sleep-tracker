@@ -5,6 +5,16 @@ import 'package:sleep_tracker/features/home/home_night_summary.dart';
 import 'package:sleep_tracker/features/home/bedtime_orb.dart';
 
 void main() {
+  testWidgets('audio row opens the selected night', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: LatestNightSummary(
+      loading: false, date: DateTime(2026, 11, 30), isOpen: false, sleepDuration: '7 ч',
+      inBed: '8 ч', onset: '23:00', wake: '07:00', events: '2', rating: '—', onAudioEvents: () => taps++,
+    ))));
+    await tester.tap(find.byKey(const ValueKey('latest-night-audio')));
+    expect(taps, 1);
+  });
+
   setUpAll(() async => initializeDateFormatting('ru'));
 
   testWidgets('summary uses real values, missing data and report actions', (tester) async {

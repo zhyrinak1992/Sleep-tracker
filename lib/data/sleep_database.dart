@@ -803,6 +803,9 @@ class SleepDatabase {
   Future<void> saveAudioEvent({required String id, required String? sessionId, required String filePath, required String category, required DateTime capturedAt, required int durationMs}) async {
     await (await database).insert('audio_events', {'id': id, 'session_id': sessionId, 'file_path': filePath, 'category': category, 'confidence': null, 'captured_at': capturedAt.toUtc().toIso8601String(), 'expires_at': capturedAt.toUtc().add(const Duration(days: 7)).toIso8601String(), 'duration_ms': durationMs, 'user_corrected': 0});
   }
+  Future<void> updateAudioFilePath(String id, String path) async {
+    await (await database).update('audio_events', {'file_path': path}, where: 'id = ? AND file_path IS NOT NULL', whereArgs: [id]);
+  }
   Future<void> deleteAudioEvent(String id) async {
     final db = await database;
     final rows = await db.query('audio_events', columns: ['file_path'], where: 'id = ?', whereArgs: [id]);
