@@ -10,15 +10,15 @@ from pathlib import Path
 from PIL import Image
 
 SOURCE = Path("assets/sleep_tracker_app_icon.png")
-EXPECTED = "85080461fce0273ccaae7fcf86c973fd88fedc6638fe8d55dda5155b720d78b1"
+EXPECTED = "e90c14af6c4ebcb9a154af4d3b90f5b20293ba96b0aec3e771fdd1b34a6f152d"
 
 
 def load_icon():
     if hashlib.sha256(SOURCE.read_bytes()).hexdigest() != EXPECTED:
         raise ValueError("Approved launcher icon checksum mismatch")
     with Image.open(SOURCE) as image:
-        if image.size != (192, 192):
-            raise ValueError("Expected approved 192x192 Sleep Tracker moon-orb artwork PNG")
+        if image.size != (1254, 1254) or image.mode != "RGB":
+            raise ValueError("Expected approved original 1254x1254 RGB PNG")
         return image.convert("RGB")
 
 
