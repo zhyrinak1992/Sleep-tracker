@@ -160,6 +160,13 @@ jobs:
           app.write_text(source)
           PYCODE
 
+      - name: Install approved launcher icon
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/launcher-icon-venv"
+          "$RUNNER_TEMP/launcher-icon-venv/bin/python" -m pip install Pillow==11.3.0
+          "$RUNNER_TEMP/launcher-icon-venv/bin/python" tooling/apply_launcher_icon.py ios
+
       - name: Resolve packages
         run: flutter pub get
 
