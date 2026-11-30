@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sleep_tracker/features/home/home_environment_card.dart';
+import 'package:sleep_tracker/data/appearance_settings.dart';
 
 void main() {
   testWidgets('four readings stay on one row at a narrow width', (tester) async {
@@ -8,13 +9,12 @@ void main() {
       home: Scaffold(body: Center(child: SizedBox(width: 280,
         child: HomeEnvironmentStrip(
           phaseIndex: 5,
-          outsideTemperature: -2.8,
-          roomHumidity: 45,
-          roomTemperature: 21.3,
+          metrics: [HomeMetric.moon, HomeMetric.temperature, HomeMetric.humidity, HomeMetric.sunrise],
+          values: {HomeMetric.temperature: '-2.8°C', HomeMetric.humidity: '45%', HomeMetric.sunrise: '08:24'},
         ),
       ))),
     ));
-    final readings = ['Убывающая', '-2.8°C', '45%', '21.3°C'];
+    final readings = ['Убывающая', '-2.8°C', '45%', '08:24'];
     final positions = readings.map((text) => tester.getCenter(find.text(text))).toList();
     for (var i = 1; i < positions.length; i++) {
       expect(positions[i].dy, closeTo(positions.first.dy, 2));

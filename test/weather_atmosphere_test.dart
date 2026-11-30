@@ -2,6 +2,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sleep_tracker/features/home/weather_atmosphere.dart';
 
 void main() {
+  test('daylight uses actual solar events, not a hardcoded clock when available', () {
+    final rise = DateTime.utc(2026, 11, 30, 7, 30), set = DateTime.utc(2026, 11, 30, 15, 30);
+    HomeDayPhase at(int hour, [int minute = 0]) => homeDayPhase(DateTime.utc(2026, 11, 30, hour, minute), sunrise: rise, sunset: set);
+    expect(at(5), HomeDayPhase.night);
+    expect(at(7, 15), HomeDayPhase.dawn);
+    expect(at(12), HomeDayPhase.day);
+    expect(at(15, 45), HomeDayPhase.dusk);
+    expect(at(20), HomeDayPhase.night);
+    expect(epochWeatherTime(0), DateTime.utc(1970));
+    expect(epochWeatherTime(null), isNull);
+  });
+
   test('WMO codes map to weather without inventing unknown values', () {
     expect(weatherAtmosphereForCode(0), WeatherAtmosphere.clear);
     expect(weatherAtmosphereForCode(3), WeatherAtmosphere.cloudy);

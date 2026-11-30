@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../data/appearance_settings.dart';
+import '../../data/home_health_metrics.dart';
+import '../../data/sleep_database.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/section_card.dart';
 
@@ -66,6 +68,11 @@ class _AppearancePanelState extends State<AppearancePanel> {
           },
         )),
       const Text('Если показатель уже выбран, он поменяется местами с текущим. Доступны только реальные данные; «—» означает отсутствие показаний.', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+      if (_settings.metrics.any((m) => m == HomeMetric.steps || m == HomeMetric.restingPulse))
+        OutlinedButton.icon(onPressed: _busy ? null : () => _save(() async {
+          final ok = await HomeHealthMetrics.authorize(SleepDatabase.instance);
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok ? 'Запрос чтения завершён. Обновите верхнюю панель.' : 'Apple Health недоступен или разрешение не выдано.')));
+        }), icon: const Icon(Icons.favorite_border), label: const Text('Разрешить чтение показателей Apple Health')),
       TextButton(onPressed: _busy ? null : () => _save(() => _settings.setMetrics(defaultHomeMetrics)), child: const Text('Сбросить панель')),
     ])),
   );

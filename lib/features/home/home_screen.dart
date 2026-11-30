@@ -227,7 +227,7 @@ class _NightMetric extends StatelessWidget {
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.database, this.onWeatherChanged});
   final SleepDatabase database;
-  final ValueChanged<WeatherAtmosphere>? onWeatherChanged;
+  final ValueChanged<HomeSky>? onWeatherChanged;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();

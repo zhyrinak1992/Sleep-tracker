@@ -6,7 +6,7 @@ import 'data/audio_observation_service.dart';
 import 'data/sleep_database.dart';
 import 'data/appearance_settings.dart';
 import 'features/home/home_screen.dart';
-import 'features/home/moonrise_backdrop.dart';
+import 'features/home/daylight_lake.dart';
 import 'features/home/weather_atmosphere.dart';
 import 'features/diary/diary_screen.dart';
 import 'features/analysis/analysis_screen.dart';
@@ -64,9 +64,9 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int _index = 0;
-  WeatherAtmosphere _weather = WeatherAtmosphere.unknown;
+  HomeSky _weather = HomeSky.fallback(DateTime.now());
 
-  void _updateWeather(WeatherAtmosphere value) {
+  void _updateWeather(HomeSky value) {
     if (mounted && value != _weather) setState(() => _weather = value);
   }
   final _database = SleepDatabase.instance;
@@ -205,8 +205,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         ),
         child: Stack(fit: StackFit.expand, children: [
           if (_index == 0) ...[
-            const MoonriseBackdrop(),
-            WeatherAtmosphereLayer(atmosphere: _weather),
+            DaylightLake(sky: _weather),
+            WeatherAtmosphereLayer(atmosphere: _weather.weather, night: _weather.phase == HomeDayPhase.night, windy: _weather.windy),
           ],
           SafeArea(child: IndexedStack(index: _index, children: pages)),
         ]),
