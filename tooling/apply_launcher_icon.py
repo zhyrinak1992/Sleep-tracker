@@ -19,7 +19,9 @@ def load_icon():
     with Image.open(SOURCE) as image:
         if image.size != (1254, 1254) or image.mode != "RGB":
             raise ValueError("Expected approved original 1254x1254 RGB PNG")
-        return image.convert("RGB")
+        # Remove the painted inner square and dark border, retaining the exact artwork.
+        # iOS supplies its own rounded mask. Keep the approved source unchanged.
+        return image.crop((180, 180, 1074, 1074)).convert("RGB").resize((1024, 1024), Image.Resampling.LANCZOS)
 
 
 def apply_ios(image):

@@ -817,6 +817,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             date: _latest?.startedAt,
             isOpen: _latest?.isOpen ?? false,
             sleepDuration: _sleepMinutes(_latestMetrics?.sleepDurationMinutes),
+            phaseMinutes: _latestMetrics?.stageBreakdownMinutes ?? const {},
+            phaseCoverage: _latestMetrics?.stageCoveragePercent,
             inBed: _duration(_latest?.duration),
             onset: _sleepTime(_latestMetrics?.sleepOnsetAt ?? _latest?.actualSleepStartedAt),
             wake: _sleepTime(_latestMetrics?.sleepEndAt ?? _latest?.actualSleepEndedAt),

@@ -5,6 +5,32 @@ import 'package:sleep_tracker/features/home/home_night_summary.dart';
 import 'package:sleep_tracker/features/home/bedtime_orb.dart';
 
 void main() {
+  test('phase percentages exclude unknown sleep and round to 100', () {
+    final minutes = {'Бодрствование': 1, 'REM': 1, 'Глубокий': 1, 'Основной': 0, 'Сон без уточнения': 99};
+    expect(classifiedPhaseMinutes(minutes).length, 4);
+    final shares = phasePercentages(minutes);
+    expect(shares.values.fold<int>(0, (a, b) => a + b), 100);
+    expect(shares['Основной'], 0);
+    expect(phasePercentages({'Сон без уточнения': 30}), isEmpty);
+  });
+
+  testWidgets('phase info opens a centered dialog and preserves missing values', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: LatestNightSummary(
+      loading: false, date: DateTime(2026, 11, 30), isOpen: false, sleepDuration: '7 ч',
+      inBed: '8 ч', onset: '23:00', wake: '07:00', events: '2', rating: '—',
+      phaseMinutes: const {'REM': 60, 'Основной': 120, 'Сон без уточнения': 30},
+    ))));
+    await tester.tap(find.byKey(const ValueKey('sleep-phase-info')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('33%'), findsOneWidget);
+    expect(find.text('67%'), findsOneWidget);
+    expect(find.text('Бодрствование'), findsOneWidget);
+    await tester.tap(find.byTooltip('Закрыть'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
   testWidgets('audio row opens the selected night', (tester) async {
     var taps = 0;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: LatestNightSummary(
