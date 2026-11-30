@@ -797,8 +797,41 @@ class SleepDatabase {
     }
     return result;
   }
-  Future<List<Map<String, Object?>>> getMetrics(String sessionId) async => (await database).query('sleep_metrics', where: 'session_id = ?', whereArgs: [sessionId], orderBy: 'measured_at');
-  Future<List<Map<String, Object?>>> getAllMetrics() async => (await database).query('sleep_metrics', orderBy: 'measured_at');
+  // Research features live in a separate namespace, never in physiological
+  // reports or imported HealthKit metrics. Existing backup and cascade deletion
+  // already cover this table.
+  static const acousticMetricPrefix = 'iphone_acoustic_v1:';
+  Future<void> saveAcousticEpoch(String sessionId, DateTime endedAt, Map<String, double> features) async {
+    final at = endedAt.toUtc().toIso8601String();
+    final db = await database;
+    await db.transaction((txn) async {
+      final session = await txn.query('sleep_sessions', columns: ['id'],
+        where: 'id = ? AND ended_at IS NULL AND deleted_at IS NULL', whereArgs: [sessionId], limit: 1);
+      if (session.isEmpty) return;
+      for (final entry in features.entries) {
+        if (!entry.value.isFinite) continue;
+        await txn.insert('sleep_metrics', {
+          'id': 'acoustic_v1:$sessionId:$at:${entry.key}',
+          'session_id': sessionId,
+          'metric_type': '$acousticMetricPrefix${entry.key}',
+          'value': entry.value,
+          'unit': entry.key == 'duration_seconds' ? 's' : entry.key == 'zero_crossings_hz' ? 'Hz' : '1',
+          'measured_at': at,
+          'source': 'iPhone acoustic research v1',
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+    });
+  }
+  Future<int> countAcousticEpochs(String sessionId) async {
+    final rows = await (await database).rawQuery(
+      'SELECT COUNT(*) AS n FROM sleep_metrics WHERE session_id = ? AND metric_type = ?',
+      [sessionId, '${acousticMetricPrefix}duration_seconds']);
+    return (rows.first['n'] as num?)?.toInt() ?? 0;
+  }
+  Future<List<Map<String, Object?>>> getMetrics(String sessionId) async => (await database).query('sleep_metrics',
+    where: 'session_id = ? AND substr(metric_type, 1, ?) != ?', whereArgs: [sessionId, acousticMetricPrefix.length, acousticMetricPrefix], orderBy: 'measured_at');
+  Future<List<Map<String, Object?>>> getAllMetrics() async => (await database).query('sleep_metrics',
+    where: 'substr(metric_type, 1, ?) != ?', whereArgs: [acousticMetricPrefix.length, acousticMetricPrefix], orderBy: 'measured_at');
   Future<List<Map<String, Object?>>> getAudioEvents({String? sessionId}) async { final db = await database; return db.query('audio_events', where: sessionId == null ? null : 'session_id = ?', whereArgs: sessionId == null ? null : [sessionId], orderBy: 'captured_at DESC'); }
   Future<void> saveAudioEvent({required String id, required String? sessionId, required String filePath, required String category, required DateTime capturedAt, required int durationMs}) async {
     await (await database).insert('audio_events', {'id': id, 'session_id': sessionId, 'file_path': filePath, 'category': category, 'confidence': null, 'captured_at': capturedAt.toUtc().toIso8601String(), 'expires_at': capturedAt.toUtc().add(const Duration(days: 7)).toIso8601String(), 'duration_ms': durationMs, 'user_corrected': 0});

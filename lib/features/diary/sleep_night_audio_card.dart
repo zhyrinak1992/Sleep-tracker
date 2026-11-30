@@ -274,7 +274,11 @@ class _SleepNightAudioCardState extends State<SleepNightAudioCard> with WidgetsB
     final playing = _current == id && !_paused;
     final duration = formatAudioDuration(event['duration_ms']);
     final state = expired ? 'Срок хранения истёк' : !available ? 'Файл недоступен' : event['user_corrected'] == 1
-      ? 'Исправлено вручную' : event['confidence'] is num ? 'Уверенность ${((event['confidence'] as num) * 100).round()}%' : 'Классификация не подтверждена';
+      ? 'Исправлено вручную' : event['confidence'] is num
+      ? (event['category'] == 'unknown'
+        ? ((event['confidence'] as num) == 0 ? 'Нет подходящей категории' : 'Недостаточная уверенность: ${((event['confidence'] as num) * 100).round()}%')
+        : 'Уверенность ${((event['confidence'] as num) * 100).round()}%')
+      : 'Нет результата анализа';
     return Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       SizedBox(width: 43, child: Text(captured == null ? '—' : DateFormat('HH:mm').format(captured), style: const TextStyle(fontSize: 12))),
       Icon(category.$2, color: AppTheme.teal, size: 23),

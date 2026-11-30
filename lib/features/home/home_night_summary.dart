@@ -42,7 +42,8 @@ class LatestNightSummary extends StatelessWidget {
       children: [
         Row(children: [
           Expanded(child: Text('Последняя ночь', style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontSize: 23, color: Colors.white, fontStyle: FontStyle.italic))),
+            fontSize: 23, color: Colors.white, fontStyle: FontStyle.normal,
+            fontFamily: AppearanceSettings.instance.font.family))),
           if (date != null) Text(DateFormat('d MMMM, HH:mm', 'ru').format(date!),
             style: const TextStyle(fontSize: 12, color: _muted)),
         ]),

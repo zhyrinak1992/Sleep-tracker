@@ -88,7 +88,7 @@ jobs:
           app = Path("ios/Runner/AppDelegate.swift")
           source = app.read_text()
           if "import SoundAnalysis" not in source:
-              source = source.replace("import UIKit", "import UIKit\nimport SoundAnalysis")
+              source = source.replace("import UIKit", "import UIKit\nimport SoundAnalysis\nimport AVFoundation\nimport CoreMedia")
           modern = "GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)"
           legacy = "GeneratedPluginRegistrant.register(with: self)"
           if modern in source:
@@ -138,12 +138,34 @@ jobs:
                   do {
                       let analyzer = try SNAudioFileAnalyzer(url: URL(fileURLWithPath: path))
                       let request = try SNClassifySoundRequest(classifierIdentifier: .version1)
+                      request.overlapFactor = 0.75
+                      let file = try AVAudioFile(forReading: URL(fileURLWithPath: path))
+                      let duration = Double(file.length) / file.processingFormat.sampleRate
+                      if duration < 4 {
+                          // Choose only an officially supported short window.
+                          switch request.windowDurationConstraint {
+                          case .enumeratedDurations(let durations):
+                              if let shortest = durations.filter({ CMTimeGetSeconds($0) > 0 }).min(by: { CMTimeCompare($0, $1) < 0 }) {
+                                  request.windowDuration = shortest
+                              }
+                          case .durationRange(let range):
+                              if CMTimeGetSeconds(range.start) > 0 { request.windowDuration = range.start }
+                          @unknown default:
+                              break
+                          }
+                      }
                       let observer = SoundAnalysisObserver()
                       let key = UUID().uuidString
                       try analyzer.add(request, withObserver: observer)
                       active[key] = (analyzer, observer)
                       observer.onComplete = { [weak self] success in
                           DispatchQueue.main.async {
+                              guard success, observer.failure == nil, !observer.scores.isEmpty else {
+                                  observer.onComplete = nil
+                                  self?.active.removeValue(forKey: key)
+                                  completion(FlutterError(code: "SOUND_ANALYSIS_NO_RESULT", message: "Audio analysis failed or produced no predictions", details: nil))
+                                  return
+                              }
                               let candidates = observer.scores.compactMap { label, score -> (String, Double)? in
                                   let category = Self.mapLabel(label)
                                   return category == "unknown" ? nil : (category, score)
@@ -153,7 +175,7 @@ jobs:
                               let mapped = best?.0 ?? "unknown"
                               let confidence = best?.1 ?? 0
                               self?.active.removeValue(forKey: key)
-                              completion(["category": success && confidence >= 0.55 ? mapped : "unknown", "confidence": confidence])
+                              completion(["category": mapped, "confidence": confidence])
                           }
                       }
                       analyzer.analyze { success in observer.finish(success) }

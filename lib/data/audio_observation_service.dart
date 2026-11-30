@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import 'sleep_database.dart';
 import 'notification_service.dart';
 import 'sound_classification_service.dart';
+import 'acoustic_epoch_collector.dart';
 
 /// Event-based microphone monitor. PCM is held in memory only while a sound
 /// event is detected; quiet periods are not written to disk. iOS background
@@ -20,6 +21,7 @@ class AudioObservationService {
   final AudioRecorder _recorder = AudioRecorder();
   StreamSubscription<Uint8List>? _subscription;
   final List<Uint8List> _preRoll = [];
+  final AcousticEpochCollector _acoustics = AcousticEpochCollector();
   final Set<Future<void>> _pendingSaves = {};
   String? _observationSessionId;
   BytesBuilder? _eventBytes;
@@ -42,6 +44,7 @@ class AudioObservationService {
       throw StateError('Нет разрешения на использование микрофона.');
     }
     _observationSessionId = (await SleepDatabase.instance.getOpenSession())?.id;
+    _acoustics.reset();
     _preRoll.clear();
     _eventBytes = null;
     _eventStartedAt = null;
@@ -118,6 +121,7 @@ class AudioObservationService {
   }
 
   Future<void> _handleStreamError(Object error, StackTrace stackTrace) async {
+    _acoustics.reset();
     debugPrint('Audio observation stream failed: $error\\n$stackTrace');
     _observing = false;
     observing.value = false;
@@ -138,6 +142,12 @@ class AudioObservationService {
   void _consume(Uint8List chunk) {
     if (!_observing || _paused || chunk.length < 2) return;
     final now = DateTime.now();
+    final sessionId = _observationSessionId;
+    if (sessionId != null) {
+      for (final epoch in _acoustics.consume(chunk, now)) {
+        unawaited(_saveAcousticEpoch(sessionId, epoch));
+      }
+    }
     final samples = chunk.length ~/ 2;
     var sumSquares = 0.0;
     final data = ByteData.sublistView(chunk);
@@ -161,7 +171,12 @@ class AudioObservationService {
 
     if (_eventBytes == null) {
       _preRoll.add(Uint8List.fromList(chunk));
-      while (_preRoll.length > 5) { _preRoll.removeAt(0); }
+      // Keep about one second of actual audio rather than five
+      // platform-dependent stream chunks; preserve short cough onsets.
+      var bytes = _preRoll.fold<int>(0, (sum, part) => sum + part.length);
+      while (_preRoll.length > 1 && bytes - _preRoll.first.length >= _sampleRate * 2) {
+        bytes -= _preRoll.removeAt(0).length;
+      }
       return;
     }
 
@@ -172,6 +187,14 @@ class AudioObservationService {
     if (silenceDuration >= _silenceToEnd || eventDuration >= _maxClip) {
       unawaited(_queueSave());
     }
+  }
+
+  Future<void> _saveAcousticEpoch(String sessionId, AcousticEpoch epoch) async {
+    final task = SleepDatabase.instance.saveAcousticEpoch(sessionId, epoch.endedAt, epoch.features);
+    _pendingSaves.add(task);
+    try { await task; }
+    catch (error) { debugPrint('Acoustic feature persistence failed: ${error.runtimeType}'); }
+    finally { _pendingSaves.remove(task); }
   }
 
   Future<void> _queueSave() async {
@@ -258,6 +281,8 @@ class AudioObservationService {
   Future<void> pauseObservation() async {
     if (!_observing || _paused) return;
     _paused = true;
+    _acoustics.reset();
+    _preRoll.clear();
     paused.value = true;
     await SleepDatabase.instance.setAppMetadata('audio_observation_user_paused', 'true');
     try {
@@ -285,6 +310,7 @@ class AudioObservationService {
     }
     if (!_paused) return;
     await _recorder.resume();
+    _acoustics.reset();
     _paused = false;
     paused.value = false;
     await SleepDatabase.instance.setAppMetadata('audio_observation_user_paused', 'false');
@@ -307,6 +333,7 @@ class AudioObservationService {
     if (_eventBytes != null) await _saveCurrentEvent();
     await Future.wait(_pendingSaves.toList());
     _observationSessionId = null;
+    _acoustics.reset();
     _preRoll.clear();
   }
 

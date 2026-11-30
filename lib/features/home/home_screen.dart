@@ -37,22 +37,28 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
   DateTime _now = DateTime.now();
   int _eventCount = 0;
   int _audioSeconds = 0;
+  int _acousticEpochs = 0;
   bool _finishing = false;
 
   @override
   void initState() {
     super.initState();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _now = DateTime.now());
+      if (mounted) {
+        setState(() => _now = DateTime.now());
+        if (_now.second % 30 == 0) unawaited(_loadStats());
+      }
     });
     _loadStats();
   }
 
   Future<void> _loadStats() async {
     final rows = await widget.database.getAudioEvents(sessionId: widget.session.id);
+    final epochs = await widget.database.countAcousticEpochs(widget.session.id);
     if (!mounted) return;
     setState(() {
       _eventCount = rows.length;
+      _acousticEpochs = epochs;
       _audioSeconds = rows.fold<int>(0, (sum, row) => sum + (((row['duration_ms'] as int?) ?? 0) ~/ 1000));
     });
   }
@@ -204,8 +210,8 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 18), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
             )),
             const SizedBox(height: 12),
-            const Text('Фазы сна и физиологические показатели появятся при наличии данных Apple Health.',
-              textAlign: TextAlign.center, style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.4)),
+            Text('Анализ без часов — экспериментальный сбор акустических признаков: $_acousticEpochs интервалов по 30 с. Фазы пока рассчитываются только по доступным данным Apple Health.',
+              textAlign: TextAlign.center, style: const TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.4)),
           ],
         ))),
       ]),
