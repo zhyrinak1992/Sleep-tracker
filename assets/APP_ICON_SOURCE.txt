@@ -1,0 +1,1 @@
+Approved Sleep Tracker iOS launcher icon source: the geometric faceted translucent violet moon sphere saved as imagegen.png in Project Files. The binary asset is assets/sleep_tracker_app_icon.png. This marker is retained to make the source provenance explicit.
