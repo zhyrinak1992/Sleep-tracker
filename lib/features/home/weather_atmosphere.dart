@@ -1,14 +1,15 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-enum WeatherAtmosphere { unknown, clear, cloudy, fog, rain, snow, storm }
+enum WeatherAtmosphere { unknown, clear, cloudy, overcast, fog, rain, snow, storm }
 
 /// Open-Meteo WMO interpretation codes. Unknown codes never imply clear sky.
 WeatherAtmosphere weatherAtmosphereForCode(Object? raw) {
   if (raw is! num || !raw.isFinite || raw != raw.round()) return WeatherAtmosphere.unknown;
   return switch (raw.toInt()) {
     0 => WeatherAtmosphere.clear,
-    1 || 2 || 3 => WeatherAtmosphere.cloudy,
+    1 || 2 => WeatherAtmosphere.cloudy,
+    3 => WeatherAtmosphere.overcast,
     45 || 48 => WeatherAtmosphere.fog,
     51 || 53 || 55 || 56 || 57 || 61 || 63 || 65 || 66 || 67 || 80 || 81 || 82 => WeatherAtmosphere.rain,
     71 || 73 || 75 || 77 || 85 || 86 => WeatherAtmosphere.snow,
@@ -19,7 +20,8 @@ WeatherAtmosphere weatherAtmosphereForCode(Object? raw) {
 
 String weatherLabel(WeatherAtmosphere weather) => switch (weather) {
   WeatherAtmosphere.unknown => '—', WeatherAtmosphere.clear => 'Ясно',
-  WeatherAtmosphere.cloudy => 'Облачно', WeatherAtmosphere.fog => 'Туман',
+  WeatherAtmosphere.cloudy => 'Облачно', WeatherAtmosphere.overcast => 'Пасмурно',
+  WeatherAtmosphere.fog => 'Туман',
   WeatherAtmosphere.rain => 'Дождь', WeatherAtmosphere.snow => 'Снег',
   WeatherAtmosphere.storm => 'Гроза',
 };
@@ -115,15 +117,15 @@ class _WeatherAtmosphereLayerState extends State<WeatherAtmosphereLayer>
       layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, if (current != null) current]),
       child: RepaintBoundary(
         key: ValueKey((widget.atmosphere, widget.night, widget.windy)),
-        child: CustomPaint(painter: _WeatherPainter(widget.atmosphere, _motion, widget.night, widget.windy)),
+        child: CustomPaint(painter: _WeatherPainter(widget.atmosphere, _motion, widget.night, widget.windy, !_still && _foreground)),
       ),
     ),
   ));
 }
 
 class _WeatherPainter extends CustomPainter {
-  _WeatherPainter(this.atmosphere, this.motion, this.night, this.windy) : super(repaint: motion);
-  final bool night, windy;
+  _WeatherPainter(this.atmosphere, this.motion, this.night, this.windy, this.animate) : super(repaint: motion);
+  final bool night, windy, animate;
   final WeatherAtmosphere atmosphere;
   final Animation<double> motion;
   @override
@@ -142,16 +144,24 @@ class _WeatherPainter extends CustomPainter {
     final fog = atmosphere == WeatherAtmosphere.fog;
     final snow = atmosphere == WeatherAtmosphere.snow;
     final rain = atmosphere == WeatherAtmosphere.rain || atmosphere == WeatherAtmosphere.storm;
-    // Soft cloud bands keep the original landscape visible.
-    for (var i = 0; i < (atmosphere == WeatherAtmosphere.clear ? 0 : 6); i++) {
-      final x = ((i / 6 + t * .12) % 1.25 - .12) * w;
-      final y = (fog ? .52 + .035 * (i % 3) : .12 + .047 * (i % 4)) * h;
-      final rect = Rect.fromCenter(center: Offset(x,y), width: w * .78, height: h * (fog ? .13 : .18));
+    final storm = atmosphere == WeatherAtmosphere.storm;
+    final overcast = atmosphere == WeatherAtmosphere.overcast;
+    final count = atmosphere == WeatherAtmosphere.clear ? 0 : atmosphere == WeatherAtmosphere.cloudy ? 5 : 10;
+    final cloudColor = night ? const Color(0xFF9BA7D2)
+        : storm ? const Color(0xFF35394F)
+        : overcast ? const Color(0xFFA0AABA) : const Color(0xFFDBDFEC);
+    for (var i = 0; i < count; i++) {
+      final seedX = rng.nextDouble(), seedY = rng.nextDouble(), speed = rng.nextDouble(), radius = rng.nextDouble();
+      final x = ((seedX + t * (.096 + speed * .072)) % 1.5 - .25) * w;
+      final y = (fog ? .53 + seedY * .13 : .04 + seedY * .35) * h;
+      final rect = Rect.fromCenter(center: Offset(x, y), width: w * (.46 + radius * .5), height: h * (fog ? .11 : .11 + speed * .09));
+      final alpha = fog ? .35 : storm ? .5 : atmosphere == WeatherAtmosphere.cloudy ? .28 : .34;
       canvas.drawOval(rect, Paint()..shader = RadialGradient(
-        colors: [Color(fog ? 0x426F789B : 0x43646A90), const Color(0x00646A90)],
+        colors: [cloudColor.withValues(alpha: alpha), cloudColor.withValues(alpha: storm ? .32 : .16),
+          cloudColor.withValues(alpha: 0)], stops: const [0, .55, 1],
       ).createShader(rect));
     }
-    for (var i = 0; i < (snow ? 76 : rain ? 90 : 0); i++) {
+    for (var i = 0; i < (snow ? 105 : rain ? (storm ? 150 : 100) : 0); i++) {
       final seedX = rng.nextDouble(), seedY = rng.nextDouble(), speed = i % 3 + 1;
       final y = ((seedY + t * speed * (snow ? 1 : 7)) % 1) * h;
       final x = ((seedX + (snow ? .023 : .08) * math.sin(t * 2 * math.pi * speed + i)) % 1) * w;
@@ -163,15 +173,28 @@ class _WeatherPainter extends CustomPainter {
       }
     }
     if (rain || windy) {
-      for (var i = 0; i < 12; i++) {
-        final x = rng.nextDouble()*w, y = (.57 + rng.nextDouble()*.35)*h;
+      for (var i = 0; i < 25; i++) {
+        final x = rng.nextDouble()*w, y = (.64 + rng.nextDouble()*.34)*h;
         final phase = (t*8 + i*.27)%1;
         canvas.drawOval(Rect.fromCenter(center: Offset(x,y), width: 4+phase*24, height: 1+phase*5),
           Paint()..style=PaintingStyle.stroke..strokeWidth=.7
-          ..color=const Color(0xFFD8CCFF).withValues(alpha: .17*(1-phase)));
+          ..color=const Color(0xFFE0EBFF).withValues(alpha: .35*(1-phase)));
+      }
+    }
+    // A single gentle sky illumination each 12 seconds; no strobe.
+    // Never animate the illumination with reduced motion or in the background.
+    if (storm && animate) {
+      final v = (t * 24) % 12;
+      if (v > 9.6 && v < 10.5) {
+        final alpha = .13 * math.sin((v - 9.6) / .9 * math.pi);
+        final rect = Rect.fromLTWH(0, 0, w, h * .72);
+        canvas.drawRect(rect, Paint()..shader = LinearGradient(
+          begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [const Color(0xFFD2DEFF).withValues(alpha: alpha), const Color(0x00D2DEFF)],
+        ).createShader(rect));
       }
     }
   }
   @override
-  bool shouldRepaint(covariant _WeatherPainter oldDelegate) => oldDelegate.atmosphere != atmosphere || oldDelegate.motion != motion || oldDelegate.night != night || oldDelegate.windy != windy;
+  bool shouldRepaint(covariant _WeatherPainter oldDelegate) => oldDelegate.atmosphere != atmosphere || oldDelegate.motion != motion || oldDelegate.night != night || oldDelegate.windy != windy || oldDelegate.animate != animate;
 }

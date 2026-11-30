@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'data/notification_service.dart';
@@ -204,10 +205,24 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           ),
         ),
         child: Stack(fit: StackFit.expand, children: [
-          if (_index == 0) ...[
-            DaylightLake(sky: _weather),
-            WeatherAtmosphereLayer(atmosphere: _weather.weather, night: _weather.phase == HomeDayPhase.night, windy: _weather.windy),
-          ],
+          // Keep the landscape mounted across all six tabs; only the
+          // decorative layer is blurred away from Home, not text or controls.
+          Positioned.fill(
+            child: ClipRect(
+              child: ImageFiltered(
+                enabled: _index != 0,
+                imageFilter: ui.ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                child: Transform.scale(
+                  scale: _index == 0 ? 1 : 1.035,
+                  child: Stack(fit: StackFit.expand, children: [
+                    DaylightLake(sky: _weather),
+                    WeatherAtmosphereLayer(atmosphere: _weather.weather,
+                      night: _weather.phase == HomeDayPhase.night, windy: _weather.windy),
+                  ]),
+                ),
+              ),
+            ),
+          ),
           SafeArea(child: IndexedStack(index: _index, children: pages)),
         ]),
       ),

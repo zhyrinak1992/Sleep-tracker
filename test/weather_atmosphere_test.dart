@@ -2,6 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sleep_tracker/features/home/weather_atmosphere.dart';
 
 void main() {
+  test('all 28 preview combinations remain distinct; unknown is separate', () {
+    final conditions = WeatherAtmosphere.values.where((v) => v != WeatherAtmosphere.unknown);
+    final skies = {for (final phase in HomeDayPhase.values) for (final weather in conditions) HomeSky(weather: weather, phase: phase)};
+    expect(skies.length, 28);
+    expect(HomeSky.fallback(DateTime(2026, 11, 30)).weather, WeatherAtmosphere.unknown);
+  });
+
   test('daylight uses actual solar events, not a hardcoded clock when available', () {
     final rise = DateTime.utc(2026, 11, 30, 7, 30), set = DateTime.utc(2026, 11, 30, 15, 30);
     HomeDayPhase at(int hour, [int minute = 0]) => homeDayPhase(DateTime.utc(2026, 11, 30, hour, minute), sunrise: rise, sunset: set);
@@ -16,7 +23,10 @@ void main() {
 
   test('WMO codes map to weather without inventing unknown values', () {
     expect(weatherAtmosphereForCode(0), WeatherAtmosphere.clear);
-    expect(weatherAtmosphereForCode(3), WeatherAtmosphere.cloudy);
+    expect(weatherAtmosphereForCode(1), WeatherAtmosphere.cloudy);
+    expect(weatherAtmosphereForCode(2), WeatherAtmosphere.cloudy);
+    expect(weatherAtmosphereForCode(3), WeatherAtmosphere.overcast);
+    expect(weatherLabel(WeatherAtmosphere.overcast), 'Пасмурно');
     expect(weatherAtmosphereForCode(45), WeatherAtmosphere.fog);
     expect(weatherAtmosphereForCode(61), WeatherAtmosphere.rain);
     expect(weatherAtmosphereForCode(85), WeatherAtmosphere.snow);

@@ -1,7 +1,7 @@
 name: sleep_tracker
 description: Локальный трекер сна для iPhone.
 publish_to: "none"
-version: 0.23.12+39
+version: 0.23.13+40
 
 environment:
   sdk: ">=3.12.0 <4.0.0"
