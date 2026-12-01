@@ -214,7 +214,29 @@ jobs:
         run: flutter analyze --no-fatal-infos
 
       - name: Run tests
-        run: flutter test --reporter expanded
+        shell: bash
+        run: |
+          # sqlite3 is a transitive development dependency of sqflite_common_ffi.
+          # macOS release downloads failed twice (HTTP 618/502). Use the host
+          # library for the complete test suite only, then restore the app config.
+          cp pubspec.yaml "$RUNNER_TEMP/sleep-tracker-test-pubspec.yaml"
+          trap 'cp "$RUNNER_TEMP/sleep-tracker-test-pubspec.yaml" pubspec.yaml' EXIT
+          if grep -q '^hooks:' pubspec.yaml; then
+            echo "Existing hooks configuration must be reviewed" >&2
+            exit 1
+          fi
+          cat >> pubspec.yaml <<'YAML'
+
+          hooks:
+            user_defines:
+              sqlite3:
+                source: system
+          YAML
+          flutter pub get
+          flutter test --reporter expanded
+
+      - name: Restore normal dependency configuration for iOS
+        run: flutter pub get
 
       - name: Build iOS app without Apple signing
         shell: bash
