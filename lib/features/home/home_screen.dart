@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'dart:convert';
 import 'dart:async';
 import '../../data/notification_service.dart';
 import '../../data/audio_observation_service.dart';
@@ -10,6 +9,7 @@ import '../../models/sleep_tag.dart';
 import '../analysis/tag_sleep_comparison.dart';
 import '../analysis/periodic_report_service.dart';
 import '../diary/sleep_session_metrics.dart';
+import '../diary/morning_report_editor.dart';
 import 'comparison_suggestion_analyzer.dart';
 import 'comparison_suggestion_card.dart';
 import '../../models/sleep_session.dart';
@@ -559,61 +559,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _createMorningReport() async {
     final session = _latest;
     if (session == null || session.isOpen) return;
-    var wellbeing = 3;
-    var quality = 3;
-    var sleepiness = 3;
-    final comment = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Утренний отчёт'),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Насколько хорошо вы спали?'),
-              Text('$quality из 5', style: const TextStyle(color: AppTheme.teal, fontWeight: FontWeight.w700)),
-              Slider(min: 1, max: 5, divisions: 4, value: quality.toDouble(), onChanged: (v) => setDialogState(() => quality = v.round())),
-              const Text('1 — очень плохо · 5 — отлично', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
-              const SizedBox(height: 14),
-              const Text('Насколько вы чувствуете себя отдохнувшей?'),
-              Text('$wellbeing из 5', style: const TextStyle(color: AppTheme.teal, fontWeight: FontWeight.w700)),
-              Slider(min: 1, max: 5, divisions: 4, value: wellbeing.toDouble(), onChanged: (v) => setDialogState(() => wellbeing = v.round())),
-              const Text('1 — совсем не отдохнула · 5 — полностью отдохнула', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
-              const SizedBox(height: 14),
-              const Text('Насколько сильно хочется спать сейчас?'),
-              Text('$sleepiness из 5', style: const TextStyle(color: AppTheme.teal, fontWeight: FontWeight.w700)),
-              Slider(min: 1, max: 5, divisions: 4, value: sleepiness.toDouble(), onChanged: (v) => setDialogState(() => sleepiness = v.round())),
-              const Text('1 — совсем не хочется · 5 — очень сильная сонливость', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
-              const SizedBox(height: 10),
-              TextField(controller: comment, minLines: 1, maxLines: 3, decoration: const InputDecoration(labelText: 'Комментарий (необязательно)')),
-              const SizedBox(height: 8),
-              const Text('Оценки субъективные и сохраняются отдельно для этой ночи.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, 'cancel'), child: const Text('Отмена')),
-            TextButton(onPressed: () => Navigator.pop(dialogContext, 'skip'), child: const Text('Пропустить')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, 'save'), child: const Text('Сохранить')),
-          ],
-        ),
-      ),
-    );
-    if (!mounted) { comment.dispose(); return; }
-    if (result == 'skip') {
-      await widget.database.saveMorningReport(sessionId: session.id, wellbeing: null, quality: null, answersJson: jsonEncode({'skipped': true}));
-      await _refreshTagInsightHistoryAfterMorningReport(session.id);
-      comment.dispose();
-      await _refresh();
-      return;
-    }
-    if (result != 'save') { comment.dispose(); return; }
-    await widget.database.saveMorningReport(
-      sessionId: session.id, wellbeing: wellbeing, quality: quality,
-      answersJson: jsonEncode({'wellbeing': wellbeing, 'sleepQuality': quality, 'sleepiness': sleepiness, 'comment': comment.text.trim(), 'skipped': false}),
-    );
-    await widget.database.updateMorningRating(session.id, wellbeing);
+    final existing = await widget.database.getMorningReport(session.id);
+    if (!mounted) return;
+    final result = await showMorningReportEditor(context, existing: existing, previousRating: session.morningRating);
+    if (result == null || !mounted) return;
+    await widget.database.saveMorningReport(sessionId: session.id, wellbeing: result.wellbeing,
+      quality: result.quality, answersJson: result.json);
+    await widget.database.updateMorningRating(session.id, result.wellbeing);
     await _refreshTagInsightHistoryAfterMorningReport(session.id);
-    comment.dispose();
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Утренний отчёт сохранён.')));
     await _refresh();
   }
@@ -837,7 +790,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             onMorningReport: _latest != null && !_latest!.isOpen ? _createMorningReport : null,
             onAudioEvents: _latest == null ? null : () {
               final session = _latest!;
-              Navigator.of(context).push(MaterialPageRoute(builder: (_) => NightAudioScreen(database: widget.database, sessionId: session.id, date: session.startedAt))).then((_) => _refresh());
+              Navigator.of(context).push(WeatherImmediateRoute(builder: (_) => NightAudioScreen(database: widget.database, sessionId: session.id, date: session.startedAt))).then((_) => _refresh());
             },
             onDetails: _latest == null ? null : () {
               Navigator.of(context).push(MaterialPageRoute(

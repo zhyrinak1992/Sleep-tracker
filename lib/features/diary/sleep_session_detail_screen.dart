@@ -5,10 +5,12 @@ import '../../data/sleep_database.dart';
 import '../analysis/periodic_report_service.dart';
 import '../../data/notification_service.dart';
 import '../../data/pdf_report_service.dart';
-import '../analysis/climate_analytics.dart';
 import '../analysis/sleep_score.dart';
 import 'weather_night_detail_card.dart';
 import 'sleep_session_metrics_card.dart';
+import 'morning_report_editor.dart';
+import '../home/weather_route_backdrop.dart';
+import 'night_overview_card.dart';
 import 'sleep_session_metrics.dart';
 import 'sleep_event_timeline.dart';
 import 'sleep_night_audio_card.dart';
@@ -33,7 +35,6 @@ class _SleepSessionDetailScreenState extends State<SleepSessionDetailScreen> {
   late Future<List<SleepNote>> _notesFuture;
   late Future<List<Map<String, Object?>>> _stagesFuture;
   late Future<List<Map<String, Object?>>> _metricsFuture;
-  late Future<List<Map<String, Object?>>> _climateFuture;
   late Future<List<SleepTimelineEvent>> _timelineFuture;
   late Future<Map<String, Object?>?> _reportFuture;
 
@@ -44,7 +45,6 @@ class _SleepSessionDetailScreenState extends State<SleepSessionDetailScreen> {
     _notesFuture = widget.database.getNotes(sessionId: widget.session.id);
     _stagesFuture = widget.database.getStages(widget.session.id);
     _metricsFuture = widget.database.getMetrics(widget.session.id);
-    _climateFuture = _loadClimate(widget.session);
     _timelineFuture = _loadTimeline();
     _reportFuture = widget.database.getMorningReport(widget.session.id);
   }
@@ -69,8 +69,7 @@ class _SleepSessionDetailScreenState extends State<SleepSessionDetailScreen> {
       _notesFuture = widget.database.getNotes(sessionId: widget.session.id);
       _stagesFuture = widget.database.getStages(widget.session.id);
       _metricsFuture = widget.database.getMetrics(widget.session.id);
-      _climateFuture = _loadClimate(widget.session);
-      _timelineFuture = _loadTimeline();
+        _timelineFuture = _loadTimeline();
       _reportFuture = widget.database.getMorningReport(widget.session.id);
     });
     await _future;
@@ -84,16 +83,6 @@ class _SleepSessionDetailScreenState extends State<SleepSessionDetailScreen> {
       stages: stages,
       metrics: metrics,
       audioEvents: audioEvents,
-    );
-  }
-
-  Future<List<Map<String, Object?>>> _loadClimate(SleepSession session) {
-    final end = session.endedAt ?? DateTime.now();
-    if (!end.isAfter(session.startedAt)) return Future.value(const []);
-    return widget.database.getClimateSamples(
-      sessionId: session.id,
-      from: session.startedAt,
-      to: end,
     );
   }
 
@@ -111,70 +100,18 @@ class _SleepSessionDetailScreenState extends State<SleepSessionDetailScreen> {
 
   Future<void> _editMorningReport(SleepSession session) async {
     final existing = await widget.database.getMorningReport(session.id);
-    Map<String, dynamic> answers = {};
-    final raw = existing?['answers_json'];
-    if (raw is String && raw.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(raw);
-        if (decoded is Map<String, dynamic>) answers = decoded;
-      } catch (_) {}
-    }
-    var quality = (existing?['sleep_quality'] as int?) ?? 3;
-    var wellbeing = (existing?['wellbeing'] as int?) ?? session.morningRating ?? 3;
-    var sleepiness = (answers['sleepiness'] as num?)?.toInt() ?? 3;
-    final comment = TextEditingController(text: answers['comment'] as String? ?? '');
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Утренний отчёт'),
-          content: SingleChildScrollView(child: Column(
-            mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Насколько хорошо вы спали?'),
-              Text('$quality из 5'),
-              Slider(min: 1, max: 5, divisions: 4, value: quality.toDouble(), onChanged: (v) => setDialogState(() => quality = v.round())),
-              const SizedBox(height: 8),
-              const Text('Насколько вы чувствуете себя отдохнувшей?'),
-              Text('$wellbeing из 5'),
-              Slider(min: 1, max: 5, divisions: 4, value: wellbeing.toDouble(), onChanged: (v) => setDialogState(() => wellbeing = v.round())),
-              const SizedBox(height: 8),
-              const Text('Насколько сильно хочется спать сейчас?'),
-              Text('$sleepiness из 5'),
-              Slider(min: 1, max: 5, divisions: 4, value: sleepiness.toDouble(), onChanged: (v) => setDialogState(() => sleepiness = v.round())),
-              TextField(controller: comment, minLines: 1, maxLines: 3, decoration: const InputDecoration(labelText: 'Комментарий (необязательно)')),
-            ],
-          )),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, 'cancel'), child: const Text('Отмена')),
-            TextButton(onPressed: () => Navigator.pop(dialogContext, 'skip'), child: const Text('Пропустить оценку')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, 'save'), child: const Text('Сохранить')),
-          ],
-        ),
-      ),
-    );
-    if (!mounted) { comment.dispose(); return; }
-    if (result == 'skip') {
-      await widget.database.saveMorningReport(sessionId: session.id, wellbeing: null, quality: null, answersJson: jsonEncode({'skipped': true}));
-      await widget.database.updateMorningRating(session.id, null);
-      await _refreshTagInsightHistoryAfterMorningReport(session.id);
-    } else if (result == 'save') {
-      await widget.database.saveMorningReport(
-        sessionId: session.id, wellbeing: wellbeing, quality: quality,
-        answersJson: jsonEncode({'wellbeing': wellbeing, 'sleepQuality': quality, 'sleepiness': sleepiness, 'comment': comment.text.trim(), 'skipped': false}),
-      );
-      await widget.database.updateMorningRating(session.id, wellbeing);
-      await _refreshTagInsightHistoryAfterMorningReport(session.id);
-    }
-    comment.dispose();
-    if (result == 'save' || result == 'skip') {
-      await _reload();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Утренний отчёт сохранён')));
-      final refreshedSession = await widget.database.getSessionById(session.id);
-      if (refreshedSession != null && mounted) {
-        await _showMorningSummary(refreshedSession);
-      }
-    }
+    if (!mounted) return;
+    final result = await showMorningReportEditor(context, existing: existing, previousRating: session.morningRating);
+    if (result == null || !mounted) return;
+    await widget.database.saveMorningReport(sessionId: session.id, wellbeing: result.wellbeing,
+      quality: result.quality, answersJson: result.json);
+    await widget.database.updateMorningRating(session.id, result.wellbeing);
+    await _refreshTagInsightHistoryAfterMorningReport(session.id);
+    if (!mounted) return;
+    await _reload();
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Утренний отчёт сохранён')));
+    final refreshedSession = await widget.database.getSessionById(session.id);
+    if (refreshedSession != null && mounted) await _showMorningSummary(refreshedSession);
   }
 
   Future<void> _refreshTagInsightHistoryAfterMorningReport(String sessionId) async {
@@ -296,43 +233,6 @@ class _SleepSessionDetailScreenState extends State<SleepSessionDetailScreen> {
         ? metrics.awakeningCount.toDouble()
         : null;
 
-    final climateEnd = session.endedAt ?? DateTime.now();
-    final climateRows = climateEnd.isAfter(session.startedAt)
-        ? await widget.database.getClimateSamples(
-            sessionId: session.id,
-            from: session.startedAt,
-            to: climateEnd,
-          )
-        : <Map<String, Object?>>[];
-    final temperatureSamples = climateRows
-        .where((row) => row['metric_type'] == 'temperature').toList();
-    final humiditySamples = climateRows
-        .where((row) => row['metric_type'] == 'humidity').toList();
-    final temperatureSummary = ClimateMetricSummary.fromSamples(
-      temperatureSamples,
-      metricType: 'temperature',
-      expectedInterval: const Duration(minutes: 15),
-    );
-    final humiditySummary = ClimateMetricSummary.fromSamples(
-      humiditySamples,
-      metricType: 'humidity',
-      expectedInterval: const Duration(minutes: 15),
-    );
-
-    String climateSummaryText(ClimateMetricSummary? summary) {
-      if (summary == null) return 'За эту ночь фактические измерения не поступали.';
-      final unit = summary.unit.isEmpty ? '' : ' ${summary.unit}';
-      final coverage = summary.coveragePercent == null
-          ? ''
-          : '; расчётное покрытие ${summary.coveragePercent!.toStringAsFixed(0)}%';
-      return 'Мин. ${summary.minimum.toStringAsFixed(1)}$unit; '
-          'макс. ${summary.maximum.toStringAsFixed(1)}$unit; '
-          'среднее ${summary.average.toStringAsFixed(1)}$unit; '
-          'последнее ${summary.lastValue.toStringAsFixed(1)}$unit '
-          'в ${DateFormat('HH:mm').format(summary.lastMeasuredAt)}. '
-          '${summary.count} измерений$coverage.';
-    }
-
     String durationLabel(int? minutes) => minutes == null
         ? 'Нет достоверных данных'
         : _duration(Duration(minutes: minutes));
@@ -414,38 +314,6 @@ class _SleepSessionDetailScreenState extends State<SleepSessionDetailScreen> {
                 events.length.toString(),
                 icon: Icons.graphic_eq_rounded,
               ),
-              const Divider(height: 22),
-              const Text('Микроклимат спальни', style: TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
-              Text('Температура: ${climateSummaryText(temperatureSummary)}',
-                style: const TextStyle(fontSize: 12, height: 1.4)),
-              if (temperatureSummary != null && temperatureSamples.length > 1)
-                SizedBox(
-                  height: 34,
-                  width: double.infinity,
-                  child: CustomPaint(
-                    painter: _ClimateSparklinePainter(
-                      values: temperatureSamples
-                          .map((row) => (row['value'] as num).toDouble()).toList(),
-                      color: AppTheme.teal,
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 8),
-              Text('Влажность: ${climateSummaryText(humiditySummary)}',
-                style: const TextStyle(fontSize: 12, height: 1.4)),
-              if (humiditySummary != null && humiditySamples.length > 1)
-                SizedBox(
-                  height: 34,
-                  width: double.infinity,
-                  child: CustomPaint(
-                    painter: _ClimateSparklinePainter(
-                      values: humiditySamples
-                          .map((row) => (row['value'] as num).toDouble()).toList(),
-                      color: AppTheme.accentPink,
-                    ),
-                  ),
-                ),
               if (orderedCategories.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 const Text('Категории звуков', style: TextStyle(fontWeight: FontWeight.w600)),
@@ -461,6 +329,8 @@ class _SleepSessionDetailScreenState extends State<SleepSessionDetailScreen> {
               Text('Качество сна: ' + ratingLabel(report?['sleep_quality'])),
               Text('Ощущение отдыха: ' + ratingLabel(report?['wellbeing'])),
               Text('Сонливость: ' + ratingLabel(currentAnswers['sleepiness'])),
+              for (final q in morningQuestions.skip(3))
+                if (morningScore(currentAnswers[q.$1]) != null) Text('${q.$2}: ${ratingLabel(currentAnswers[q.$1])}'),
               if (currentAnswers['skipped'] == true)
                 const Padding(
                   padding: EdgeInsets.only(top: 5),
@@ -754,27 +624,12 @@ class _SleepSessionDetailScreenState extends State<SleepSessionDetailScreen> {
                     Text(session.isOpen ? 'Ночная сессия продолжается' : 'Отчёт о ночи',
                         style: Theme.of(context).textTheme.headlineMedium),
                     const SizedBox(height: 18),
-                    SectionCard(child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Продолжительность', style: TextStyle(color: AppTheme.muted)),
-                        const SizedBox(height: 8),
-                        Text(_duration(session.duration), style: const TextStyle(
-                          fontSize: 28, fontWeight: FontWeight.bold,
-                        )),
-                        const SizedBox(height: 8),
-                        Text(session.isOpen
-                            ? 'Сессия ещё не завершена — итоговая длительность появится после завершения.'
-                            : 'Фактический интервал между сохранёнными временем начала и окончания.',
-                            style: const TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
-                      ],
-                    )),
+                    NightOverviewCard(session: session, stagesFuture: _stagesFuture),
                     const SizedBox(height: 12),
-                    SectionCard(child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    SectionCard(child: ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: const Text('Подробные данные о времени'),
                       children: [
-                        const Text('Время', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 8),
                         _detailRow('Нажатие «Ложусь спать»', _dateTime(session.buttonStartedAt), icon: Icons.touch_app_outlined),
                         const Divider(height: 1),
                         FutureBuilder<List<Map<String, Object?>>>(
@@ -842,9 +697,12 @@ class _SleepSessionDetailScreenState extends State<SleepSessionDetailScreen> {
                             } catch (_) {}
                           }
                           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            if (session.morningRating != null) Text('Самочувствие: ${session.morningRating} из 5', style: const TextStyle(fontWeight: FontWeight.w600)),
-                            if (report?['sleep_quality'] != null) Text('Качество сна: ${report!['sleep_quality']} из 5', style: const TextStyle(fontWeight: FontWeight.w600)),
-                            if (answers['sleepiness'] != null) Text('Сонливость: ${answers['sleepiness']} из 5', style: const TextStyle(fontWeight: FontWeight.w600)),
+                            MorningRatingRow(label: 'Качество сна', value: morningScore(report?['sleep_quality'])),
+                            MorningRatingRow(label: 'Отдохнула', value: morningScore(report?['wellbeing']) ?? session.morningRating),
+                            MorningRatingRow(label: 'Сонливость', value: morningScore(answers['sleepiness'])),
+                            MorningRatingRow(label: 'Легко проснулась', value: morningScore(answers['wakeEase'])),
+                            MorningRatingRow(label: 'Настроение', value: morningScore(answers['mood'])),
+                            MorningRatingRow(label: 'Самочувствие', value: morningScore(answers['overallFeeling'])),
                             if ((answers['comment'] as String?)?.trim().isNotEmpty == true)
                               Padding(padding: const EdgeInsets.only(top: 8), child: Text(answers['comment'] as String)),
                             if (answers['skipped'] == true) const Text('Субъективная оценка пропущена', style: TextStyle(color: AppTheme.muted)),
@@ -878,14 +736,14 @@ class _SleepSessionDetailScreenState extends State<SleepSessionDetailScreen> {
                           },
                         ),
                         const SizedBox(height: 6),
-                        const Text('Добавлять, редактировать и удалять отдельные заметки можно в разделе «Заметки».',
-                          style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
+                        const Text('Редактирование заметок — в разделе «Заметки».',
+                          style: TextStyle(color: AppTheme.muted, fontSize: 11)),
                       ],
                     )),
                     const SizedBox(height: 12),
-                    SectionCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('Фазы сна', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 8),
+                    SectionCard(child: ExpansionTile(tilePadding: EdgeInsets.zero,
+                      title: const Text('Подробные фазы и показатели здоровья'),
+                      children: [
                       SleepSessionMetricsCard(session: session, stagesFuture: _stagesFuture),
                       const SizedBox(height: 12),
                       FutureBuilder<List<Map<String, Object?>>>(future: _stagesFuture, builder: (context, state) {
@@ -941,63 +799,25 @@ class _SleepSessionDetailScreenState extends State<SleepSessionDetailScreen> {
                       const Text('Показываются только измерения, реально полученные из Apple Health. Их отсутствие не заменяется оценками.', style: TextStyle(color: AppTheme.teal, fontSize: 12, height: 1.4)),
                     ])),
                     const SizedBox(height: 12),
-                    SleepEventTimelineCard(eventsFuture: _timelineFuture),
+                    SectionCard(child: FutureBuilder<List<SleepTimelineEvent>>(
+                      future: _timelineFuture, builder: (context, state) {
+                        if (state.connectionState == ConnectionState.waiting) return const LinearProgressIndicator();
+                        if (state.hasError) return const Text('Не удалось загрузить звуковые события');
+                        final count = (state.data ?? const <SleepTimelineEvent>[]).where((e) => e.kind == SleepTimelineEventKind.audio).length;
+                        return ListTile(contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.graphic_eq_rounded, color: AppTheme.teal),
+                          title: const Text('Звуки этой ночи'), subtitle: Text('Событий: $count'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () async {
+                            await Navigator.of(context).push(WeatherImmediateRoute<void>(
+                              builder: (_) => NightAudioScreen(database: widget.database, sessionId: session.id, date: session.startedAt)));
+                            if (mounted) await _reload();
+                          });
+                      })),
                     const SizedBox(height: 12),
-                    SleepNightAudioCard(database: widget.database, sessionId: widget.session.id),
-                    const SizedBox(height: 12),
-                    SectionCard(child: FutureBuilder<List<Map<String, Object?>>>(
-                      future: _climateFuture,
-                      builder: (context, climateState) {
-                        if (climateState.connectionState == ConnectionState.waiting) {
-                          return const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('Микроклимат спальни', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                            SizedBox(height: 10),
-                            LinearProgressIndicator(),
-                          ]);
-                        }
-                        if (climateState.hasError) {
-                          return const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('Микроклимат спальни', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                            SizedBox(height: 8),
-                            Text('Не удалось загрузить измерения датчика.', style: TextStyle(color: AppTheme.muted)),
-                          ]);
-                        }
-                        final rows = climateState.data ?? const <Map<String, Object?>>[];
-                        final temperature = ClimateMetricSummary.fromSamples(
-                          rows, metricType: 'temperature',
-                          expectedInterval: const Duration(minutes: 15),
-                        );
-                        final humidity = ClimateMetricSummary.fromSamples(
-                          rows, metricType: 'humidity',
-                          expectedInterval: const Duration(minutes: 15),
-                        );
-                        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          const Text('Микроклимат спальни', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 4),
-                          const Text('Фактические показания выбранного датчика в интервале этой ночи.',
-                            style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
-                          const SizedBox(height: 12),
-                          _NightClimateMetric(
-                            title: 'Температура',
-                            summary: temperature,
-                            samples: rows.where((row) => row['metric_type'] == 'temperature').toList(),
-                          ),
-                          const Divider(height: 18, color: AppTheme.surfaceLight),
-                          _NightClimateMetric(
-                            title: 'Влажность',
-                            summary: humidity,
-                            samples: rows.where((row) => row['metric_type'] == 'humidity').toList(),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            rows.isEmpty
-                              ? 'За эту ночь измерения не поступали. Отсутствующие значения не восстанавливаются и не подставляются.'
-                              : 'Всего фактических измерений: ${rows.length}. Покрытие отражает только частоту полученных точек и не гарантирует непрерывный мониторинг.',
-                            style: const TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.4),
-                          ),
-                        ]);
-                      },
-                    )),
+                    SectionCard(child: ExpansionTile(tilePadding: EdgeInsets.zero,
+                      title: const Text('Единая временная шкала'),
+                      children: [SleepEventTimelineCard(eventsFuture: _timelineFuture)])),
                     const SizedBox(height: 12),
                     WeatherNightDetailCard(database: widget.database, session: session),
                   ],
@@ -1008,88 +828,3 @@ class _SleepSessionDetailScreenState extends State<SleepSessionDetailScreen> {
   );
 }
 
-
-class _NightClimateMetric extends StatelessWidget {
-  const _NightClimateMetric({
-    required this.title,
-    required this.summary,
-    required this.samples,
-  });
-  final String title;
-  final ClimateMetricSummary? summary;
-  final List<Map<String, Object?>> samples;
-
-  @override
-  Widget build(BuildContext context) {
-    final value = summary;
-    if (value == null) {
-      return Row(children: [
-        Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600))),
-        const Text('Нет данных', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
-      ]);
-    }
-    final first = DateFormat('HH:mm').format(value.firstMeasuredAt);
-    final last = DateFormat('HH:mm').format(value.lastMeasuredAt);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-      const SizedBox(height: 4),
-      Text('Мин. ${value.minimum.toStringAsFixed(1)} ${value.unit} · сред. ${value.average.toStringAsFixed(1)} ${value.unit} · макс. ${value.maximum.toStringAsFixed(1)} ${value.unit}'),
-      Text('Колебания за ночь (σ): ${value.standardDeviation.toStringAsFixed(2)} ${value.unit}', style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
-      Text('Последнее: ${value.lastValue.toStringAsFixed(1)} ${value.unit} · ${DateFormat('HH:mm').format(value.lastMeasuredAt)}',
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-      Text('${value.count} точек · ${first}–${last}', style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
-      if (samples.length >= 2) ...[
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 44,
-          width: double.infinity,
-          child: CustomPaint(painter: _ClimateSparklinePainter(
-            values: samples.map((row) => (row['value'] as num).toDouble()).toList(),
-            color: title == 'Температура' ? AppTheme.teal : AppTheme.accentPink,
-          )),
-        ),
-      ],
-      if (value.coveragePercent != null)
-        Text('Расчётное покрытие интервала: ${value.coveragePercent!.toStringAsFixed(0)}%',
-          style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
-    ]);
-  }
-}
-
-
-class _ClimateSparklinePainter extends CustomPainter {
-  const _ClimateSparklinePainter({required this.values, required this.color});
-  final List<double> values;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (values.length < 2 || size.width <= 0 || size.height <= 0) return;
-    final minValue = values.reduce((a, b) => a < b ? a : b);
-    final maxValue = values.reduce((a, b) => a > b ? a : b);
-    final range = maxValue - minValue;
-    final usableHeight = size.height - 8;
-    final points = <Offset>[];
-    for (var i = 0; i < values.length; i++) {
-      final x = 4 + (size.width - 8) * i / (values.length - 1);
-      final normalized = range == 0 ? 0.5 : (values[i] - minValue) / range;
-      final y = 4 + (1 - normalized) * usableHeight;
-      points.add(Offset(x, y));
-    }
-    final path = Path()..moveTo(points.first.dx, points.first.dy);
-    for (var i = 1; i < points.length; i++) {
-      path.lineTo(points[i].dx, points[i].dy);
-    }
-    canvas.drawPath(path, Paint()
-      ..color = color
-      ..strokeWidth = 2
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round);
-    canvas.drawCircle(points.last, 3, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(covariant _ClimateSparklinePainter oldDelegate) =>
-      oldDelegate.values != values || oldDelegate.color != color;
-}

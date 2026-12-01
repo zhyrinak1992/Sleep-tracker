@@ -19,18 +19,14 @@ class SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(24);
     if (translucent) {
-      return ClipRRect(
-        borderRadius: radius,
-        child: BackdropFilter(
-          filter: NightGlassStyle.filter,
-          child: Container(
-            width: double.infinity,
-            padding: padding,
-            decoration: NightGlassStyle.decoration(radius),
-            child: child,
-          ),
-        ),
-      );
+      final surface = Container(width: double.infinity, padding: padding,
+        decoration: NightGlassStyle.decoration(radius), child: child);
+      // Nested pages already have one blurred landscape behind Navigator.
+      // Avoid repeatedly filtering that animated layer for every card.
+      if (ModalRoute.of(context)?.isFirst == false) return surface;
+      return ClipRRect(borderRadius: radius, child: BackdropFilter(
+        filter: NightGlassStyle.filter, child: surface,
+      ));
     }
     return Container(
       width: double.infinity,

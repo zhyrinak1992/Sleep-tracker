@@ -81,3 +81,13 @@ class WeatherRouteBackdrop extends StatelessWidget {
     ]),
   );
 }
+
+/// Transparent pages must not slide over a second live page. A zero-duration
+/// route is still opaque to Navigator and retains normal back-button behavior.
+class WeatherImmediateRoute<T> extends MaterialPageRoute<T> {
+  WeatherImmediateRoute({required super.builder, super.settings});
+  @override
+  Duration get transitionDuration => Duration.zero;
+  @override
+  Duration get reverseTransitionDuration => Duration.zero;
+}

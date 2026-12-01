@@ -158,8 +158,10 @@ class AppTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: const Color(0xFF171B3B),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        backgroundColor: const Color(0xFF293653),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: Color(0x88D8C4FF))),
         titleTextStyle: const TextStyle(
           color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700,
         ),
