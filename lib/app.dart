@@ -9,6 +9,7 @@ import 'data/appearance_settings.dart';
 import 'features/home/home_screen.dart';
 import 'features/home/daylight_lake.dart';
 import 'features/home/weather_atmosphere.dart';
+import 'features/home/weather_route_backdrop.dart';
 import 'features/diary/diary_screen.dart';
 import 'features/analysis/analysis_screen.dart';
 import 'features/health/health_screen.dart';
@@ -19,8 +20,23 @@ import 'features/settings/settings_screen.dart';
 import 'theme/app_theme.dart';
 import 'features/security/app_lock_gate.dart';
 
-class SleepTrackerApp extends StatelessWidget {
+class SleepTrackerApp extends StatefulWidget {
   const SleepTrackerApp({super.key});
+
+  @override
+  State<SleepTrackerApp> createState() => _SleepTrackerAppState();
+}
+
+class _SleepTrackerAppState extends State<SleepTrackerApp> {
+  final _weather = ValueNotifier<HomeSky>(HomeSky.fallback(DateTime.now()));
+  final _routeObserver = WeatherBackdropObserver();
+
+  @override
+  void dispose() {
+    _routeObserver.dispose();
+    _weather.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +59,12 @@ class SleepTrackerApp extends StatelessWidget {
     return ListenableBuilder(listenable: AppearanceSettings.instance, builder: (context, _) => MaterialApp(
       title: 'Трекер сна',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark,
+      theme: weatherPageTheme(AppTheme.dark),
+      navigatorObservers: [_routeObserver],
+      builder: (context, navigator) => WeatherRouteBackdrop(
+        weather: _weather, active: _routeObserver.active,
+        child: navigator ?? const SizedBox.shrink(),
+      ),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
@@ -51,13 +72,14 @@ class SleepTrackerApp extends StatelessWidget {
       ],
       supportedLocales: const [Locale('ru', 'RU'), Locale('en', 'US')],
       locale: const Locale('ru', 'RU'),
-      home: const AppLockGate(child: AppShell()),
+      home: AppLockGate(child: AppShell(onWeatherChanged: (value) => _weather.value = value)),
     ));
   }
 }
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key});
+  const AppShell({super.key, this.onWeatherChanged});
+  final ValueChanged<HomeSky>? onWeatherChanged;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -68,7 +90,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   HomeSky _weather = HomeSky.fallback(DateTime.now());
 
   void _updateWeather(HomeSky value) {
-    if (mounted && value != _weather) setState(() => _weather = value);
+    if (!mounted) return;
+    if (value != _weather) setState(() => _weather = value);
+    widget.onWeatherChanged?.call(value);
   }
   final _database = SleepDatabase.instance;
   final List<Widget?> _pages = List<Widget?>.filled(6, null);
@@ -190,6 +214,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
 
     return Scaffold(
+      // Preserve the approved root composition; nested pages reveal the
+      // separate shared navigator backdrop instead.
+      backgroundColor: AppTheme.background,
       extendBody: _index == 0,
       body: DecoratedBox(
         decoration: const BoxDecoration(

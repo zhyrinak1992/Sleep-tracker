@@ -22,6 +22,7 @@ import 'moonrise_backdrop.dart';
 import 'home_night_summary.dart';
 import 'bedtime_orb.dart';
 import 'weather_atmosphere.dart';
+import 'weather_route_backdrop.dart';
 
 class NightSessionScreen extends StatefulWidget {
   const NightSessionScreen({super.key, required this.database, required this.session, this.animateEntrance = true});
@@ -121,6 +122,7 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
   Widget build(BuildContext context) {
     final elapsed = _now.difference(widget.session.startedAt);
     return Scaffold(
+      backgroundColor: AppTheme.background,
       body: Stack(fit: StackFit.expand, children: [
         MoonriseBackdrop(night: true, animateEntrance: widget.animateEntrance),
         SafeArea(child: MoonriseControls(animateEntrance: widget.animateEntrance, child: ListView(
@@ -459,6 +461,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         await _refresh();
         if (!mounted) return;
         final completed = await Navigator.of(context).push<bool>(MaterialPageRoute(
+          settings: const RouteSettings(name: nightObservationRouteName),
           builder: (_) => NightSessionScreen(database: widget.database, session: session),
           fullscreenDialog: true,
         ));
@@ -489,6 +492,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final session = _open;
     if (session == null || !mounted) return;
     final completed = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      settings: const RouteSettings(name: nightObservationRouteName),
       builder: (_) => NightSessionScreen(database: widget.database, session: session, animateEntrance: false),
       fullscreenDialog: true,
     ));
