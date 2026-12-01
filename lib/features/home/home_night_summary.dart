@@ -1,8 +1,8 @@
-import 'dart:ui' show ImageFilter;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../data/appearance_settings.dart';
+import '../../widgets/night_glass_style.dart';
 
 const _lavender = Color(0xFFD8C4FF);
 const _muted = Color(0xFFD0C8E6);
@@ -26,16 +26,11 @@ class LatestNightSummary extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(26),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        filter: NightGlassStyle.filter,
         child: Container(
           key: const ValueKey('latest-night-glass'),
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: const Color(0x88D8C4FF), width: 1),
-            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Color(0x90404B83), Color(0xA01C234B), Color(0x904C3D7E)]),
-          ),
+          decoration: NightGlassStyle.decoration(BorderRadius.circular(26)),
           child: Column(
       key: const ValueKey('latest-night-summary'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
