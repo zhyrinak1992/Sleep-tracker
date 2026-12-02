@@ -1,7 +1,27 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sleep_tracker/features/home/daylight_lake.dart';
 import 'package:sleep_tracker/features/home/weather_atmosphere.dart';
 
 void main() {
+  test('lighting is clearly differentiated for all weather types and preserves night', () {
+    for (final weather in WeatherAtmosphere.values) {
+      final morning = lakeLighting(HomeDayPhase.dawn, weather);
+      final day = lakeLighting(HomeDayPhase.day, weather);
+      final evening = lakeLighting(HomeDayPhase.dusk, weather);
+      final night = lakeLighting(HomeDayPhase.night, weather);
+      expect(day.brightness, greaterThan(morning.brightness));
+      expect(morning.brightness, greaterThan(evening.brightness));
+      expect(evening.brightness, greaterThan(night.brightness));
+      expect(day.blueLift, greaterThan(day.redLift));
+      expect(evening.redLift, greaterThan(evening.blueLift));
+      expect(morning.sky.colors, isNot(equals(evening.sky.colors)));
+      expect(day.sky.colors, isNot(equals(morning.sky.colors)));
+      expect(night.brightness, .88);
+      expect(night.redLift + night.greenLift + night.blueLift, 0);
+      expect(day.shade.colors.first.a, lessThan(night.shade.colors.first.a));
+    }
+  });
+
   test('all 28 preview combinations remain distinct; unknown is separate', () {
     final conditions = WeatherAtmosphere.values.where((v) => v != WeatherAtmosphere.unknown);
     final skies = {for (final phase in HomeDayPhase.values) for (final weather in conditions) HomeSky(weather: weather, phase: phase)};
