@@ -49,6 +49,14 @@ embed = runner.copy_files_build_phases.find { |phase| phase.name == 'Embed App E
 embed.dst_subfolder_spec = '13'
 file = embed.add_file_reference(extension.product_reference, true)
 file.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
+# Flutter's Thin Binary phase reads the processed host Info.plist, which
+# depends on the embedded extension. Embed before Thin Binary to avoid
+# the Xcode dependency cycle reported by run 46940416239.
+thin = runner.shell_script_build_phases.find { |phase| phase.name == 'Thin Binary' }
+raise 'Flutter Thin Binary phase missing' unless thin
+runner.build_phases.delete(embed)
+runner.build_phases.insert(runner.build_phases.index(thin), embed)
+raise 'Incorrect extension embed ordering' unless runner.build_phases.index(embed) < runner.build_phases.index(thin)
 project.save
 app = File.join(root, 'Runner', 'AppDelegate.swift')
 source = File.read(app)
