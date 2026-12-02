@@ -211,6 +211,90 @@ jobs:
           plutil -lint tooling/live_activity/Info.plist
           ruby tooling/live_activity/install.rb
           xcodebuild -list -project ios/Runner.xcodeproj
+          xcodebuild -showBuildSettings -project ios/Runner.xcodeproj -target SleepLiveActivity -configuration Release -sdk iphoneos > "$RUNNER_TEMP/live-activity-build-settings.txt"
+          grep -E '^[[:space:]]*(PRODUCT_NAME|FULL_PRODUCT_NAME|EXECUTABLE_NAME|WRAPPER_EXTENSION|PRODUCT_BUNDLE_IDENTIFIER) =' "$RUNNER_TEMP/live-activity-build-settings.txt"
+          grep -Eq '^[[:space:]]*FULL_PRODUCT_NAME = SleepLiveActivity\.appex
+
+      - name: Install approved launcher icon
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/launcher-icon-venv"
+          "$RUNNER_TEMP/launcher-icon-venv/bin/python" -m pip install Pillow==11.3.0
+          "$RUNNER_TEMP/launcher-icon-venv/bin/python" tooling/apply_launcher_icon.py ios
+
+      - name: Resolve packages
+        run: flutter pub get
+
+      - name: Analyze Dart source
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run tests
+        shell: bash
+        run: |
+          # sqlite3 is a transitive development dependency of sqflite_common_ffi.
+          # macOS release downloads failed twice (HTTP 618/502). Use the host
+          # library for the complete test suite only, then restore the app config.
+          cp pubspec.yaml "$RUNNER_TEMP/sleep-tracker-test-pubspec.yaml"
+          trap 'cp "$RUNNER_TEMP/sleep-tracker-test-pubspec.yaml" pubspec.yaml' EXIT
+          if grep -q '^hooks:' pubspec.yaml; then
+            echo "Existing hooks configuration must be reviewed" >&2
+            exit 1
+          fi
+          cat >> pubspec.yaml <<'YAML'
+
+          hooks:
+            user_defines:
+              sqlite3:
+                source: system
+          YAML
+          flutter pub get
+          flutter test --reporter expanded
+
+      - name: Restore normal dependency configuration for iOS
+        run: flutter pub get
+
+      - name: Build iOS app without Apple signing
+        shell: bash
+        run: |
+          APP_VERSION="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -n 1)"
+          if [[ "$APP_VERSION" != *+* ]]; then
+            echo "pubspec.yaml must declare version as name+buildNumber (found: $APP_VERSION)" >&2
+            exit 1
+          fi
+          BUILD_NAME="${APP_VERSION%%+*}"
+          BUILD_NUMBER="${APP_VERSION##*+}"
+          echo "Building Sleep Tracker $BUILD_NAME ($BUILD_NUMBER)"
+          flutter build ios --release --no-codesign --build-name "$BUILD_NAME" --build-number "$BUILD_NUMBER"
+
+      - name: Verify native extension in built app
+        shell: bash
+        run: |
+          APP=build/ios/iphoneos/Runner.app
+          EXT="$APP/PlugIns/SleepLiveActivity.appex"
+          test -d "$EXT"
+          /usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$APP/Info.plist" | grep -qx true
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$EXT/Info.plist" | grep -qx com.apple.widgetkit-extension
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$EXT/Info.plist" | grep -qx ru.sleeptracker.app.liveactivity
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$EXT/Info.plist")"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$EXT/Info.plist")"
+          test -s "$EXT/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$EXT/Info.plist")"
+
+      - name: Package IPA for AltStore signing
+        shell: bash
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+          /usr/bin/zip -qry SleepTracker-unsigned.ipa Payload
+          rm -rf Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SleepTracker-unsigned-IPA
+          path: SleepTracker-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
+ "$RUNNER_TEMP/live-activity-build-settings.txt"
 
       - name: Install approved launcher icon
         shell: bash

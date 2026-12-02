@@ -17,9 +17,15 @@ group.new_file('Info.plist')
 runner.add_file_references([shared, bridge])
 extension = project.new_target(:app_extension, 'SleepLiveActivity', :ios, '16.2')
 extension.add_file_references([shared, widget])
+extension.product_reference.path = 'SleepLiveActivity.appex'
+extension.product_reference.name = 'SleepLiveActivity.appex'
 extension.build_configurations.each do |config|
   config.build_settings.merge!({
     'PRODUCT_BUNDLE_IDENTIFIER' => 'ru.sleeptracker.app.liveactivity',
+    'PRODUCT_NAME' => 'SleepLiveActivity',
+    'EXECUTABLE_NAME' => 'SleepLiveActivity',
+    'WRAPPER_EXTENSION' => 'appex',
+    'FULL_PRODUCT_NAME' => 'SleepLiveActivity.appex',
     'INFOPLIST_FILE' => 'LiveActivity/Info.plist',
     'GENERATE_INFOPLIST_FILE' => 'NO',
     'IPHONEOS_DEPLOYMENT_TARGET' => '16.2',
