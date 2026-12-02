@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
+import '../../models/morning_report_tags.dart';
 
 const morningQuestions = <(String, String, String, String)>[
   ('sleepQuality', 'Как ты спала?', 'Плохо', 'Отлично'),
@@ -13,13 +14,8 @@ const morningQuestions = <(String, String, String, String)>[
 
 int? morningScore(Object? value) => value is int && value >= 1 && value <= 5 ? value : null;
 
-Map<String, dynamic> morningAnswers(Map<String, Object?>? report) {
-  try {
-    final raw = report?['answers_json'];
-    final decoded = raw is String ? jsonDecode(raw) : null;
-    return decoded is Map<String, dynamic> ? Map.of(decoded) : {};
-  } catch (_) { return {}; }
-}
+Map<String, dynamic> morningAnswers(Map<String, Object?>? report) =>
+    decodeMorningAnswers(report);
 
 class MorningReportResult {
   const MorningReportResult(this.answers);
@@ -30,12 +26,13 @@ class MorningReportResult {
 }
 
 Future<MorningReportResult?> showMorningReportEditor(BuildContext context,
-    {Map<String, Object?>? existing, int? previousRating}) =>
+    {Map<String, Object?>? existing, int? previousRating, List<String> savedTags = const []}) =>
   showDialog<MorningReportResult>(context: context,
-    builder: (_) => _MorningReportEditor(existing: existing, previousRating: previousRating));
+    builder: (_) => _MorningReportEditor(existing: existing, previousRating: previousRating, savedTags: savedTags));
 
 class _MorningReportEditor extends StatefulWidget {
-  const _MorningReportEditor({this.existing, this.previousRating});
+  const _MorningReportEditor({this.existing, this.previousRating, required this.savedTags});
+  final List<String> savedTags;
   final Map<String, Object?>? existing;
   final int? previousRating;
   @override
@@ -50,16 +47,44 @@ class _MorningReportEditorState extends State<_MorningReportEditor> {
     'wellbeing': morningScore(widget.existing?['wellbeing']) ?? morningScore(_old['wellbeing']) ?? morningScore(widget.previousRating),
   };
   late final _comment = TextEditingController(text: _old['comment'] is String ? _old['comment'] as String : '');
+  late final _dream = TextEditingController(text: dreamFromAnswers(_old));
+  final _tagInput = TextEditingController();
+  late final _availableTags = <String, String>{
+    for (final tag in distinctMorningTags([...widget.savedTags, ...morningTagsFromAnswers(_old)]))
+      morningTagKey(tag): tag,
+  };
+  late final _selectedTags = morningTagsFromAnswers(_old).map(morningTagKey).toSet();
+  bool get _hasContent => _scores.values.any((v) => v != null) ||
+    _comment.text.trim().isNotEmpty || _dream.text.trim().isNotEmpty ||
+    _selectedTags.isNotEmpty || _tagInput.text.trim().isNotEmpty ||
+    morningTagsFromAnswers(_old).isNotEmpty || dreamFromAnswers(_old).isNotEmpty;
+
+  void _addTag() {
+    final label = normalizeMorningTag(_tagInput.text);
+    if (label.isEmpty) return;
+    final key = morningTagKey(label);
+    setState(() {
+      _availableTags.putIfAbsent(key, () => label);
+      _selectedTags.add(key);
+      _tagInput.clear();
+    });
+  }
+
   @override
-  void dispose() { _comment.dispose(); super.dispose(); }
+  void dispose() {
+    _comment.dispose(); _dream.dispose(); _tagInput.dispose(); super.dispose();
+  }
 
   void _save() {
+    _addTag();
     final answers = Map<String, dynamic>.of(_old);
     for (final q in morningQuestions) {
       final score = _scores[q.$1];
       if (score == null) { answers.remove(q.$1); } else { answers[q.$1] = score; }
     }
     answers['comment'] = _comment.text.trim();
+    answers['dream'] = _dream.text.trim();
+    answers['morningTags'] = [for (final key in _selectedTags) _availableTags[key]!];
     answers['skipped'] = false;
     Navigator.pop(context, MorningReportResult(answers));
   }
@@ -117,15 +142,45 @@ class _MorningReportEditorState extends State<_MorningReportEditor> {
                 ))),
               const SizedBox(height: 10),
             ],
+            const Text('Особенности этой ночи', style: TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            Row(children: [
+              Expanded(child: TextField(key: const ValueKey('morning-tag-input'),
+                controller: _tagInput, maxLength: 80, textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _addTag(), decoration: const InputDecoration(
+                  labelText: 'Своя отметка', counterText: ''))),
+              IconButton(tooltip: 'Добавить отметку', onPressed: _tagInput.text.trim().isEmpty ? null : _addTag,
+                icon: const Icon(Icons.add_circle_outline)),
+            ]),
+            const SizedBox(height: 5),
+            Wrap(spacing: 6, runSpacing: 4, children: [
+              for (final entry in _availableTags.entries)
+                FilterChip(label: Text(entry.value), selected: _selectedTags.contains(entry.key),
+                  onSelected: (selected) => setState(() {
+                    if (selected) { _selectedTags.add(entry.key); } else { _selectedTags.remove(entry.key); }
+                  })),
+            ]),
+            const Text('Сохранённые отметки можно выбирать снова. Они не проставляются автоматически.',
+              style: TextStyle(color: AppTheme.muted, fontSize: 11)),
+            const SizedBox(height: 14),
+            TextField(key: const ValueKey('morning-dream'), controller: _dream, minLines: 2, maxLines: 5,
+              decoration: const InputDecoration(labelText: 'Что снилось? (необязательно)')),
+            const SizedBox(height: 12),
             TextField(controller: _comment, minLines: 1, maxLines: 3,
               decoration: const InputDecoration(labelText: 'Комментарий (необязательно)')),
             const SizedBox(height: 8),
             const Text('Можно оставить любой вопрос без ответа. Оценки субъективны.', style: TextStyle(color: AppTheme.muted, fontSize: 11)),
           ])),
           const SizedBox(height: 12),
-          FilledButton(onPressed: _scores.values.any((v) => v != null) || _comment.text.trim().isNotEmpty ? _save : null,
+          FilledButton(onPressed: _hasContent ? _save : null,
             child: const Text('Сохранить отчёт')),
-          TextButton(onPressed: () => Navigator.pop(context, const MorningReportResult({'skipped': true})), child: const Text('Пропустить')),
+          TextButton(onPressed: () => Navigator.pop(context,
+            MorningReportResult({
+              'skipped': true,
+              if (_old.containsKey('morningTags')) 'morningTags': morningTagsFromAnswers(_old),
+              if (_old.containsKey('dream')) 'dream': dreamFromAnswers(_old),
+              if (_old.containsKey('comment')) 'comment': _old['comment'],
+            })), child: const Text('Пропустить')),
         ],
       )),
     ),
@@ -135,6 +190,8 @@ class _MorningReportEditorState extends State<_MorningReportEditor> {
   void initState() {
     super.initState();
     _comment.addListener(_commentChanged);
+    _dream.addListener(_commentChanged);
+    _tagInput.addListener(_commentChanged);
   }
   void _commentChanged() { if (mounted) setState(() {}); }
 }

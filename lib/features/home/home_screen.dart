@@ -560,8 +560,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final session = _latest;
     if (session == null || session.isOpen) return;
     final existing = await widget.database.getMorningReport(session.id);
+    final savedTags = await widget.database.getMorningTagSuggestions();
     if (!mounted) return;
-    final result = await showMorningReportEditor(context, existing: existing, previousRating: session.morningRating);
+    final result = await showMorningReportEditor(context, existing: existing, previousRating: session.morningRating, savedTags: savedTags);
     if (result == null || !mounted) return;
     await widget.database.saveMorningReport(sessionId: session.id, wellbeing: result.wellbeing,
       quality: result.quality, answersJson: result.json);

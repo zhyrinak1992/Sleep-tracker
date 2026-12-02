@@ -7,6 +7,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/section_card.dart';
 import '../../widgets/screen_header.dart';
 import 'sleep_analytics.dart';
+import 'morning_tags_summary_card.dart';
 import 'individual_sleep_need_card.dart';
 import 'weekday_comparison_screen.dart';
 import 'moon_phase_screen.dart';
@@ -41,18 +42,36 @@ class AnalysisScreen extends StatefulWidget {
 
 class _AnalysisScreenState extends State<AnalysisScreen> {
   late Future<List<SleepSession>> _future;
+  late Future<Map<String, Map<String, Object?>>> _morningReports;
+  bool? _wasActive;
   AnalysisPeriod _period = AnalysisPeriod.week;
   DateTime _anchor = DateTime.now();
 
   @override
   void initState() {
     super.initState();
-    _future = widget.database.getSessions(limit: null);
+    _loadSessions();
     unawaited(_generateClosedReports());
   }
 
+  void _loadSessions() {
+    _future = widget.database.getSessions(limit: null);
+    _morningReports = _future.then((sessions) =>
+      widget.database.getMorningReportsForSessions(sessions.map((s) => s.id).toList()));
+    // Keep an early error from escaping before the summary is mounted.
+    _morningReports.ignore();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final active = TickerMode.of(context);
+    if (active && _wasActive == false) _loadSessions();
+    _wasActive = active;
+  }
+
   void _reload() {
-    setState(() => _future = widget.database.getSessions(limit: null));
+    setState(_loadSessions);
     unawaited(_generateClosedReports());
   }
 
@@ -328,6 +347,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             const SizedBox(height: 14),
             // Регулярность оценивается по всей доступной истории, а не по выбранной неделе/месяцу:
             // иначе порог в 7 ночей недостижим для большинства недельных срезов.
+            MorningTagsSummaryCard(reportsFuture: _morningReports,
+              currentIds: current.sessions.where((s) => !s.isOpen).map((s) => s.id).toList(),
+              previousIds: previous.sessions.where((s) => !s.isOpen).map((s) => s.id).toList()),
+            const SizedBox(height: 14),
             _RegularityCard(sessions: all, database: widget.database),
             const SizedBox(height: 10),
             TagSleepComparisonCard(

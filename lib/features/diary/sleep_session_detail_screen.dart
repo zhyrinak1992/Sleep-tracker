@@ -9,6 +9,7 @@ import '../analysis/sleep_score.dart';
 import 'weather_night_detail_card.dart';
 import 'sleep_session_metrics_card.dart';
 import 'morning_report_editor.dart';
+import 'morning_report_observations.dart';
 import '../home/weather_route_backdrop.dart';
 import 'night_overview_card.dart';
 import 'sleep_session_metrics.dart';
@@ -100,8 +101,9 @@ class _SleepSessionDetailScreenState extends State<SleepSessionDetailScreen> {
 
   Future<void> _editMorningReport(SleepSession session) async {
     final existing = await widget.database.getMorningReport(session.id);
+    final savedTags = await widget.database.getMorningTagSuggestions();
     if (!mounted) return;
-    final result = await showMorningReportEditor(context, existing: existing, previousRating: session.morningRating);
+    final result = await showMorningReportEditor(context, existing: existing, previousRating: session.morningRating, savedTags: savedTags);
     if (result == null || !mounted) return;
     await widget.database.saveMorningReport(sessionId: session.id, wellbeing: result.wellbeing,
       quality: result.quality, answersJson: result.json);
@@ -329,6 +331,7 @@ class _SleepSessionDetailScreenState extends State<SleepSessionDetailScreen> {
               Text('Качество сна: ' + ratingLabel(report?['sleep_quality'])),
               Text('Ощущение отдыха: ' + ratingLabel(report?['wellbeing'])),
               Text('Сонливость: ' + ratingLabel(currentAnswers['sleepiness'])),
+              MorningReportObservations(answers: currentAnswers),
               for (final q in morningQuestions.skip(3))
                 if (morningScore(currentAnswers[q.$1]) != null) Text('${q.$2}: ${ratingLabel(currentAnswers[q.$1])}'),
               if (currentAnswers['skipped'] == true)
@@ -703,6 +706,7 @@ class _SleepSessionDetailScreenState extends State<SleepSessionDetailScreen> {
                             MorningRatingRow(label: 'Легко проснулась', value: morningScore(answers['wakeEase'])),
                             MorningRatingRow(label: 'Настроение', value: morningScore(answers['mood'])),
                             MorningRatingRow(label: 'Самочувствие', value: morningScore(answers['overallFeeling'])),
+                            MorningReportObservations(answers: answers),
                             if ((answers['comment'] as String?)?.trim().isNotEmpty == true)
                               Padding(padding: const EdgeInsets.only(top: 8), child: Text(answers['comment'] as String)),
                             if (answers['skipped'] == true) const Text('Субъективная оценка пропущена', style: TextStyle(color: AppTheme.muted)),

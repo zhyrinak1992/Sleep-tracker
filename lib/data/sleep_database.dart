@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import 'dart:io';
 import '../models/sleep_session.dart';
 import '../models/sleep_tag.dart';
+import '../models/morning_report_tags.dart';
 import '../models/sleep_note.dart';
 import 'sleep_change_history.dart';
 import 'comparison_suggestion_history_merge.dart';
@@ -897,8 +898,39 @@ class SleepDatabase {
     }
     return result;
   }
+  /// Reuse the existing custom category catalog, not a second registry.
+  /// Also recover labels from imported reports if a merged backup did not
+  /// contain their catalog entry. Read-only until the user saves.
+  Future<List<String>> getMorningTagSuggestions() async {
+    final catalog = await CustomSleepTagStore(getAppMetadata, setAppMetadata).load();
+    final rows = await (await database).query('morning_reports', columns: ['answers_json']);
+    return distinctMorningTags([
+      ...catalog.map((tag) => tag.label),
+      for (final row in rows) ...morningTagsFromReport(row),
+    ]);
+  }
+
   Future<void> saveMorningReport({required String sessionId, required int? wellbeing, required int? quality, required String answersJson}) async {
-    await (await database).insert('morning_reports', {'id': _uuid.v4(), 'session_id': sessionId, 'report_date': DateTime.now().toIso8601String().substring(0, 10), 'wellbeing': wellbeing, 'sleep_quality': quality, 'answers_json': answersJson, 'created_at': DateTime.now().toUtc().toIso8601String()}, conflictAlgorithm: ConflictAlgorithm.replace);
+    final tags = morningTagsFromReport({'answers_json': answersJson});
+    final db = await database;
+    await db.transaction((txn) async {
+      if (tags.isNotEmpty) {
+        final store = CustomSleepTagStore(
+          (key) async {
+            final rows = await txn.query('app_metadata', columns: ['value'], where: 'key = ?', whereArgs: [key], limit: 1);
+            return rows.isEmpty ? null : rows.first['value'] as String?;
+          },
+          (key, value) async {
+            await txn.insert('app_metadata', {'key': key, 'value': value}, conflictAlgorithm: ConflictAlgorithm.replace);
+          },
+        );
+        final known = [...SleepTag.catalog, ...await store.load()].map((tag) => morningTagKey(tag.label)).toSet();
+        for (final tag in tags) {
+          if (known.add(morningTagKey(tag))) await store.add(tag);
+        }
+      }
+      await txn.insert('morning_reports', {'id': _uuid.v4(), 'session_id': sessionId, 'report_date': DateTime.now().toIso8601String().substring(0, 10), 'wellbeing': wellbeing, 'sleep_quality': quality, 'answers_json': answersJson, 'created_at': DateTime.now().toUtc().toIso8601String()}, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
   }
 
   Future<SleepSession?> getSessionById(String id) async {

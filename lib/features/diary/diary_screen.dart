@@ -8,6 +8,8 @@ import '../../theme/app_theme.dart';
 import '../../widgets/section_card.dart';
 import '../../widgets/screen_header.dart';
 import 'sleep_session_detail_screen.dart';
+import '../../models/morning_report_tags.dart';
+import 'morning_report_observations.dart';
 import 'sleep_session_comparison_screen.dart';
 import 'reference_night_comparison_screen.dart';
 import 'sleep_session_editor_screen.dart';
@@ -27,11 +29,20 @@ class _DiaryScreenState extends State<DiaryScreen> {
   DateTime _selectedDay = DateUtils.dateOnly(DateTime.now());
   final Set<String> _selectedSessionIds = <String>{};
   bool _selectionMode = false;
+  bool? _wasActive;
 
   @override
   void initState() {
     super.initState();
     _diaryData = _loadDiaryData();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final active = TickerMode.of(context);
+    if (active && _wasActive == false) _diaryData = _loadDiaryData();
+    _wasActive = active;
   }
 
   Future<_DiaryCalendarData> _loadDiaryData() async {
@@ -49,7 +60,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
         stagesBySession: stages,
       );
     }
-    return _DiaryCalendarData(sessions: sessions, scores: scores);
+    return _DiaryCalendarData(sessions: sessions, scores: scores, reports: reports);
   }
 
   Future<void> _reload() async {
@@ -112,7 +123,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
     )).then((_) => _reload());
   }
 
-  Widget _calendar(List<SleepSession> sessions, Map<String, SleepScoreResult> scores) {
+  Widget _calendar(List<SleepSession> sessions, Map<String, SleepScoreResult> scores, Map<String, Map<String, Object?>> reports) {
     final first = DateTime(_visibleMonth.year, _visibleMonth.month, 1);
     final leading = first.weekday - 1;
     final days = DateTime(_visibleMonth.year, _visibleMonth.month + 1, 0).day;
@@ -146,6 +157,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
             final daySessions = byDay[_day(date)] ?? const <SleepSession>[];
             final hasSession = daySessions.isNotEmpty;
             final selected = DateUtils.isSameDay(date, _selectedDay);
+            final tags = distinctMorningTags(daySessions.expand((s) => morningTagsFromReport(reports[s.id])));
             final markerDots = daySessions.map((session) {
               final color = session.isOpen
                   ? const Color(0xFF8BC7E8)
@@ -173,7 +185,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                       color: selected ? AppTheme.teal : Colors.white,
                       fontWeight: selected || hasSession ? FontWeight.bold : FontWeight.normal,
                     )),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     SizedBox(
                       height: 9,
                       width: 28,
@@ -186,6 +198,16 @@ class _DiaryScreenState extends State<DiaryScreen> {
                           children: markerDots,
                         ),
                       ),
+                    ),
+                    if (tags.isNotEmpty) Semantics(
+                      label: 'Отметки: ${tags.join(', ')}',
+                      child: SizedBox(height: 7, width: 30, child: FittedBox(fit: BoxFit.scaleDown,
+                        child: Row(children: [
+                          for (final tag in tags.take(3)) Padding(padding: const EdgeInsets.symmetric(horizontal: 1),
+                            child: Container(width: 5, height: 5, decoration: BoxDecoration(
+                              color: morningTagColor(tag), borderRadius: BorderRadius.circular(1)))),
+                          if (tags.length > 3) const Text('+', style: TextStyle(fontSize: 8)),
+                        ]))),
                     ),
                   ]),
                 ),
@@ -202,13 +224,13 @@ class _DiaryScreenState extends State<DiaryScreen> {
           _LegendDot(color: AppTheme.muted, label: 'Нет балла'),
         ]),
         const SizedBox(height: 6),
-        const Text('Каждая точка — отдельная ночная сессия. Цвет отражает балл качества сна 0–100; при недостатке данных используется нейтральная отметка.',
+        const Text('Круги — оценка качества сна. Цветные квадраты под ними — личные утренние отметки; все названия доступны при выборе даты.',
           textAlign: TextAlign.center, style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.35)),
       ],
     ));
   }
 
-  Widget _selectedDaySessions(List<SleepSession> sessions) {
+  Widget _selectedDaySessions(List<SleepSession> sessions, Map<String, Map<String, Object?>> reports) {
     final daySessions = sessions.where((s) => DateUtils.isSameDay(s.startedAt, _selectedDay)).toList()
       ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -262,6 +284,10 @@ class _DiaryScreenState extends State<DiaryScreen> {
                 Row(children: [Icon(Icons.circle, size: 8, color: _ratingColor(session.morningRating)),
                   const SizedBox(width: 7), Text('Самочувствие: ${session.morningRating}/5')]),
               ],
+              if (morningTagsFromReport(reports[session.id]).isNotEmpty) ...[
+                const SizedBox(height: 8),
+                MorningTagLabels(tags: morningTagsFromReport(reports[session.id])),
+              ],
               if (session.note?.isNotEmpty ?? false) ...[
                 const SizedBox(height: 8),
                 Text(session.note!, maxLines: 2, overflow: TextOverflow.ellipsis,
@@ -279,6 +305,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
     builder: (context, snapshot) {
       final rows = snapshot.data?.sessions ?? const <SleepSession>[];
       final scores = snapshot.data?.scores ?? const <String, SleepScoreResult>{};
+      final reports = snapshot.data?.reports ?? const <String, Map<String, Object?>>{};
       return RefreshIndicator(
         onRefresh: _reload,
         child: ListView(padding: const EdgeInsets.all(20), children: [
@@ -348,9 +375,9 @@ class _DiaryScreenState extends State<DiaryScreen> {
           if (snapshot.connectionState == ConnectionState.waiting)
             const Center(child: Padding(padding: EdgeInsets.all(28), child: CircularProgressIndicator()))
           else ...[
-            _calendar(rows, scores),
+            _calendar(rows, scores, reports),
             const SizedBox(height: 22),
-            _selectedDaySessions(rows),
+            _selectedDaySessions(rows, reports),
           ],
           const SizedBox(height: 12),
           OutlinedButton.icon(onPressed: _reload, icon: const Icon(Icons.refresh), label: const Text('Обновить дневник')),
@@ -375,7 +402,8 @@ class _LegendDot extends StatelessWidget {
 
 
 class _DiaryCalendarData {
-  const _DiaryCalendarData({required this.sessions, required this.scores});
+  const _DiaryCalendarData({required this.sessions, required this.scores, required this.reports});
+  final Map<String, Map<String, Object?>> reports;
   final List<SleepSession> sessions;
   final Map<String, SleepScoreResult> scores;
 }
