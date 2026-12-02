@@ -9,6 +9,7 @@ on:
       - 'assets/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
+      - 'tooling/live_activity/**'
       - '.github/workflows/ios-unsigned-build.yml'
   pull_request:
     branches: [main]
@@ -17,6 +18,7 @@ on:
       - 'assets/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
+      - 'tooling/live_activity/**'
       - '.github/workflows/ios-unsigned-build.yml'
   workflow_dispatch:
 
@@ -200,6 +202,14 @@ jobs:
           app.write_text(source)
           PYCODE
 
+      - name: Add native Live Activities extension
+        shell: bash
+        run: |
+          /usr/libexec/PlistBuddy -c 'Add :NSSupportsLiveActivities bool true' ios/Runner/Info.plist
+          ruby -e 'require "xcodeproj"' || gem install --user-install xcodeproj -v 1.27.0 --no-document
+          ruby tooling/live_activity/install.rb
+          xcodebuild -list -project ios/Runner.xcodeproj
+
       - name: Install approved launcher icon
         shell: bash
         run: |
@@ -250,6 +260,19 @@ jobs:
           BUILD_NUMBER="${APP_VERSION##*+}"
           echo "Building Sleep Tracker $BUILD_NAME ($BUILD_NUMBER)"
           flutter build ios --release --no-codesign --build-name "$BUILD_NAME" --build-number "$BUILD_NUMBER"
+
+      - name: Verify native extension in built app
+        shell: bash
+        run: |
+          APP=build/ios/iphoneos/Runner.app
+          EXT="$APP/PlugIns/SleepLiveActivity.appex"
+          test -d "$EXT"
+          /usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$APP/Info.plist" | grep -qx true
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$EXT/Info.plist" | grep -qx com.apple.widgetkit-extension
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$EXT/Info.plist" | grep -qx ru.sleeptracker.app.liveactivity
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$EXT/Info.plist")"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$EXT/Info.plist")"
+          test -s "$EXT/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$EXT/Info.plist")"
 
       - name: Package IPA for AltStore signing
         shell: bash

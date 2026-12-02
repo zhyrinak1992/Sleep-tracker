@@ -24,6 +24,10 @@ class AudioObservationService {
   final AcousticEpochCollector _acoustics = AcousticEpochCollector();
   final Set<Future<void>> _pendingSaves = {};
   String? _observationSessionId;
+  String? get observationSessionId => _observationSessionId;
+  DateTime? _lastPcmAt;
+  DateTime? get lastPcmAt => _lastPcmAt;
+  final savedEventRevision = ValueNotifier<int>(0);
   BytesBuilder? _eventBytes;
   DateTime? _eventStartedAt;
   DateTime? _lastLoudAt;
@@ -44,6 +48,7 @@ class AudioObservationService {
       throw StateError('Нет разрешения на использование микрофона.');
     }
     _observationSessionId = (await SleepDatabase.instance.getOpenSession())?.id;
+    _lastPcmAt = null;
     _acoustics.reset();
     _preRoll.clear();
     _eventBytes = null;
@@ -63,6 +68,11 @@ class AudioObservationService {
         _consume,
         onError: (Object error, StackTrace stackTrace) {
           unawaited(_handleStreamError(error, stackTrace));
+        },
+        onDone: () {
+          if (_observing && !_paused) {
+            unawaited(_handleStreamError(StateError('PCM stream ended'), StackTrace.current));
+          }
         },
       );
     } catch (_) {
@@ -102,7 +112,9 @@ class AudioObservationService {
     } catch (error) {
       debugPrint('Could not inspect native recorder state: $error');
     }
-    if (_observing && nativeRecording) return;
+    final last = _lastPcmAt;
+    if (_observing && nativeRecording && last != null &&
+        DateTime.now().difference(last).abs() <= const Duration(seconds: 10)) return;
     if (_observing || nativeRecording) {
       _observing = false;
       observing.value = false;
@@ -121,6 +133,7 @@ class AudioObservationService {
   }
 
   Future<void> _handleStreamError(Object error, StackTrace stackTrace) async {
+    _lastPcmAt = null;
     _acoustics.reset();
     debugPrint('Audio observation stream failed: $error\\n$stackTrace');
     _observing = false;
@@ -142,6 +155,7 @@ class AudioObservationService {
   void _consume(Uint8List chunk) {
     if (!_observing || _paused || chunk.length < 2) return;
     final now = DateTime.now();
+    _lastPcmAt = now;
     final sessionId = _observationSessionId;
     if (sessionId != null) {
       for (final epoch in _acoustics.consume(chunk, now)) {
@@ -231,6 +245,7 @@ class AudioObservationService {
         durationMs: (pcm.length / 2 / _sampleRate * 1000).round(),
       );
       eventStored = true;
+      savedEventRevision.value++;
 
       // Classification and expiry notification are best-effort. If either
       // fails, preserve the already indexed clip for later review/backup.
@@ -281,6 +296,7 @@ class AudioObservationService {
   Future<void> pauseObservation() async {
     if (!_observing || _paused) return;
     _paused = true;
+    _lastPcmAt = null;
     _acoustics.reset();
     _preRoll.clear();
     paused.value = true;
@@ -310,6 +326,7 @@ class AudioObservationService {
     }
     if (!_paused) return;
     await _recorder.resume();
+    _lastPcmAt = null;
     _acoustics.reset();
     _paused = false;
     paused.value = false;
@@ -318,7 +335,12 @@ class AudioObservationService {
   }
 
   Future<void> stopObservation() async {
+    _lastPcmAt = null;
     if (!_observing) {
+      _paused = false;
+      paused.value = false;
+      _observationSessionId = null;
+      await SleepDatabase.instance.setAppMetadata('audio_observation_user_paused', 'false');
       await Future.wait(_pendingSaves.toList());
       return;
     }

@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'dart:async';
 import '../../data/notification_service.dart';
 import '../../data/audio_observation_service.dart';
+import '../../data/night_live_activity_service.dart';
 import '../../data/sleep_database.dart';
 import '../../data/comparison_suggestion_store.dart';
 import '../../models/sleep_tag.dart';
@@ -50,13 +51,24 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
         if (_now.second % 30 == 0) unawaited(_loadStats());
       }
     });
+    NightLiveActivityService.instance.completedSession.addListener(_externalCompletion);
     _loadStats();
+  }
+
+  void _externalCompletion() {
+    if (!mounted || _finishing || NightLiveActivityService.instance.completedSession.value != widget.session.id) return;
+    if (ModalRoute.of(context)?.isCurrent == true) {
+      _finishing = true;
+      Navigator.of(context).pop(true);
+    }
   }
 
   Future<void> _loadStats() async {
     final rows = await widget.database.getAudioEvents(sessionId: widget.session.id);
     final epochs = await widget.database.countAcousticEpochs(widget.session.id);
     if (!mounted) return;
+    _externalCompletion();
+    if (!mounted || _finishing) return;
     setState(() {
       _eventCount = rows.length;
       _acousticEpochs = epochs;
@@ -101,6 +113,7 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
     try {
       await AudioObservationService.instance.stopObservation();
       await widget.database.finishSession(widget.session.id);
+      NightLiveActivityService.instance.requestSync();
       await NotificationService.instance.reportReady();
       await NotificationService.instance.scheduleNightReminders();
       if (mounted) Navigator.pop(context, true);
@@ -115,6 +128,7 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
+    NightLiveActivityService.instance.completedSession.removeListener(_externalCompletion);
     super.dispose();
   }
 
@@ -259,11 +273,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     NotificationService.instance.sleepStartRequested.addListener(_onSleepStartRequested);
+    NightLiveActivityService.instance.completedSession.addListener(_onLiveActivityCompleted);
     _refresh();
     if (NotificationService.instance.sleepStartRequested.value) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _showSleepStartPrompt());
     }
   }
+
+  void _onLiveActivityCompleted() { if (mounted) unawaited(_refresh()); }
 
   void _onSleepStartRequested() {
     if (!mounted || !NotificationService.instance.sleepStartRequested.value) return;
@@ -474,6 +491,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final completedSessionId = _open!.id;
         await AudioObservationService.instance.stopObservation();
         await widget.database.finishSession(completedSessionId);
+        NightLiveActivityService.instance.requestSync();
         await NotificationService.instance.reportReady();
         await NotificationService.instance.scheduleNightReminders();
         await _refresh();
@@ -603,6 +621,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _suggestionExpiryTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     NotificationService.instance.sleepStartRequested.removeListener(_onSleepStartRequested);
+    NightLiveActivityService.instance.completedSession.removeListener(_onLiveActivityCompleted);
     super.dispose();
   }
 

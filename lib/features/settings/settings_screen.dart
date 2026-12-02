@@ -8,6 +8,7 @@ import '../../data/app_lock_service.dart';
 import '../../data/apple_health_service.dart';
 import '../../data/apple_health_file_import_service.dart';
 import '../../data/audio_observation_service.dart';
+import '../../data/night_live_activity_service.dart';
 import '../../data/pdf_report_service.dart';
 import '../../data/sleep_database.dart';
 import 'storage_management_panel.dart';
@@ -457,6 +458,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
         icon: Icons.tune_rounded,
       ),
       const AppearancePanel(),
+      const SizedBox(height: 12),
+      ValueListenableBuilder<bool>(
+        valueListenable: NightLiveActivityService.instance.supported,
+        builder: (context, supported, _) => supported ? SectionCard(
+          child: ValueListenableBuilder<bool>(
+            valueListenable: NightLiveActivityService.instance.enabled,
+            builder: (context, enabled, _) => SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Эфир активности'),
+              subtitle: const Text('Экран блокировки и Dynamic Island'),
+              value: enabled,
+              onChanged: _busy ? null : (value) => _run(
+                () => NightLiveActivityService.instance.setEnabled(value),
+                value ? 'Эфир активности включён' : 'Эфир скрыт. Наблюдение продолжается.'),
+            ),
+          ),
+        ) : const SizedBox.shrink(),
+      ),
       const SizedBox(height: 12),
       SectionCard(child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

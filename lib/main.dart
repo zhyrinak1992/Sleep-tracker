@@ -6,6 +6,7 @@ import 'data/sleep_database.dart';
 import 'data/appearance_settings.dart';
 import 'data/retired_yandex_credentials.dart';
 import 'data/audio_file_path.dart';
+import 'data/night_live_activity_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,5 +21,6 @@ void main() async {
   if (openSession == null) await NotificationService.instance.scheduleNightReminders();
   final events = await SleepDatabase.instance.getAudioEvents();
   await NotificationService.instance.scheduleAudioExpiry(events.map((event) => DateTime.parse(event['expires_at']! as String)));
+  await NightLiveActivityService.instance.initialize();
   runApp(const SleepTrackerApp());
 }

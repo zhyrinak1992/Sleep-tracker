@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'data/notification_service.dart';
 import 'data/audio_observation_service.dart';
+import 'data/night_live_activity_service.dart';
 import 'data/sleep_database.dart';
 import 'data/appearance_settings.dart';
 import 'features/home/home_screen.dart';
@@ -140,7 +141,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       } else {
         await NotificationService.instance.cancelNightReminders();
         try {
-          await AudioObservationService.instance.recoverObservationIfNeeded();
+          if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+            await AudioObservationService.instance.recoverObservationIfNeeded();
+          }
         } catch (error, stackTrace) {
           debugPrint('Could not recover active night audio: $error\\n$stackTrace');
         }
@@ -200,6 +203,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _cleanupAudio();
       _cleanupTrash();
       _ensureNightReminders();
+      NightLiveActivityService.instance.requestSync();
       _generateClosedHealthTagReports();
       _generateClosedPeriodicReports();
     }
