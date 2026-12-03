@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../theme/weather_glass_palette.dart';
 
 /// The approved moonlit scene is a decorative image; the text and button
 /// remain live Flutter controls and use the existing observation callback.
@@ -61,16 +62,17 @@ class _BedtimeOrbState extends State<BedtimeOrb>
     mainAxisSize: MainAxisSize.min,
     children: [
       LayoutBuilder(builder: (context, constraints) {
+        final palette = WeatherGlassPalette.of(context);
         final diameter = math.min(176.0, constraints.maxWidth);
         return SizedBox.square(
           dimension: diameter,
           child: DecoratedBox(
-            decoration: const BoxDecoration(shape: BoxShape.circle, boxShadow: [
-              BoxShadow(color: Color(0x237E69B0), blurRadius: 16, spreadRadius: 2),
+            decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [
+              BoxShadow(color: palette.accent.withValues(alpha: .16), blurRadius: 16, spreadRadius: 2),
             ]),
             child: Material(
               color: Colors.transparent,
-              shape: const CircleBorder(side: BorderSide(color: Color(0x88C4B0E8), width: 1)),
+              shape: CircleBorder(side: BorderSide(color: palette.border, width: 1)),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 key: const ValueKey('bedtime-orb-button'),
@@ -82,9 +84,9 @@ class _BedtimeOrbState extends State<BedtimeOrb>
                   label: 'Ложусь спать',
                   excludeSemantics: true,
                   child: Stack(fit: StackFit.expand, children: [
-                    const DecoratedBox(decoration: BoxDecoration(
+                    DecoratedBox(decoration: BoxDecoration(
                       gradient: RadialGradient(center: Alignment.topCenter, radius: 1.15,
-                        colors: [Color(0x222E244C), Color(0x66433465), Color(0x442A2347)]),
+                        colors: [palette.top.withValues(alpha: .55), palette.middle.withValues(alpha: .86), palette.bottom.withValues(alpha: .94)]),
                     )),
                     Positioned(top: 0, left: 0, right: 0, height: diameter * 172 / 256,
                       child: ShaderMask(
@@ -94,15 +96,18 @@ class _BedtimeOrbState extends State<BedtimeOrb>
                           colors: [Color(0xDDFFFFFF), Color(0xDDFFFFFF), Color(0x00FFFFFF)],
                           stops: [0, .83, 1],
                         ).createShader(bounds),
-                        child: Image.asset(BedtimeOrb.sceneAsset, fit: BoxFit.fill,
-                          excludeFromSemantics: true),
+                        child: ColorFiltered(
+                          colorFilter: ColorFilter.mode(palette.top.withValues(alpha: .12), BlendMode.srcATop),
+                          child: Image.asset(BedtimeOrb.sceneAsset, fit: BoxFit.fill,
+                            excludeFromSemantics: true),
+                        ),
                       ),
                     ),
                     IgnorePointer(child: CustomPaint(painter: _OrbAtmosphere(_motion))),
                     Align(alignment: const Alignment(0, .77),
                       child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14),
                         child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          const Icon(Icons.bed_outlined, size: 23, color: Color(0xFFEAD5FF)),
+                          Icon(Icons.bed_outlined, size: 23, color: palette.accent),
                           const SizedBox(height: 3),
                           FittedBox(fit: BoxFit.scaleDown, child: Text('Ложусь спать',
                             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600,

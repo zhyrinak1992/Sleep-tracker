@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
+import '../../theme/weather_glass_palette.dart';
 import '../../models/morning_report_tags.dart';
 
 const morningQuestions = <(String, String, String, String)>[
@@ -90,15 +91,16 @@ class _MorningReportEditorState extends State<_MorningReportEditor> {
   }
 
   @override
-  Widget build(BuildContext context) => Dialog(
+  Widget build(BuildContext context) {
+    final palette = WeatherGlassPalette.of(context);
+    return Dialog(
     backgroundColor: Colors.transparent,
     insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
     child: DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: [Color(0xFF344367), Color(0xFF202B4A), Color(0xFF403456)]),
-        border: Border.all(color: const Color(0x88D8C4FF)),
+        gradient: palette.opaqueGradient,
+        border: Border.all(color: palette.border),
       ),
       child: Padding(padding: const EdgeInsets.all(16), child: Column(
         mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -111,8 +113,8 @@ class _MorningReportEditorState extends State<_MorningReportEditor> {
           const SizedBox(height: 8),
           Flexible(child: ListView(shrinkWrap: true, children: [
             for (final q in morningQuestions) ...[
-              DecoratedBox(decoration: BoxDecoration(color: const Color(0x253F4B77),
-                borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0x33D8C4FF))),
+              DecoratedBox(decoration: BoxDecoration(gradient: palette.insetGradient,
+                borderRadius: BorderRadius.circular(16), border: Border.all(color: palette.border.withValues(alpha: .28))),
                 child: Padding(padding: const EdgeInsets.all(12), child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(q.$2, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -126,10 +128,10 @@ class _MorningReportEditorState extends State<_MorningReportEditor> {
                           }),
                           child: Container(width: 44, height: 44, alignment: Alignment.center,
                             decoration: BoxDecoration(shape: BoxShape.circle,
-                              color: _scores[q.$1] == n ? AppTheme.teal : const Color(0x334D527D),
-                              border: Border.all(color: const Color(0x88D8C4FF))),
+                              color: _scores[q.$1] == n ? palette.accent : palette.top.withValues(alpha: .25),
+                              border: Border.all(color: palette.border)),
                             child: Text('$n', style: TextStyle(fontWeight: FontWeight.w600,
-                              color: _scores[q.$1] == n ? const Color(0xFF211731) : Colors.white))),
+                              color: _scores[q.$1] == n ? palette.solid : Colors.white))),
                         ),
                       )),
                     ]),
@@ -185,6 +187,7 @@ class _MorningReportEditorState extends State<_MorningReportEditor> {
       )),
     ),
   );
+  }
 
   @override
   void initState() {

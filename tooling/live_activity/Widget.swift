@@ -11,47 +11,56 @@ private let panel = Color(red: 0.18, green: 0.20, blue: 0.32)
 struct SleepNightActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: SleepNightAttributes.self) { context in
-            VStack(alignment: .leading, spacing: 9) {
-                HStack {
-                    Image(systemName: "moon.stars.fill").foregroundStyle(lavender)
-                    Text("Sleep Tracker").font(.headline)
-                    Spacer()
-                    micIcon(context).font(.headline)
+            // iOS may crop a Live Activity taller than 160pt.
+            // Combine header and timer, keep separate facts and visible actions.
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 5) {
+                    Image(systemName: "moon.stars.fill").font(.caption).foregroundStyle(lavender)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Sleep Tracker").font(.caption.weight(.semibold))
+                        Text("Ночное наблюдение").font(.system(size: 10)).foregroundStyle(lavender)
+                    }.lineLimit(1).minimumScaleFactor(0.75)
+                    Spacer(minLength: 4)
+                    Text(context.attributes.startedAt, style: .timer)
+                        .font(.system(size: 25, weight: .light, design: .rounded))
+                        .monospacedDigit().foregroundStyle(.white)
+                        .lineLimit(1).minimumScaleFactor(0.70)
+                        .multilineTextAlignment(.trailing)
                 }
-                Text("Ночное наблюдение").font(.caption).foregroundStyle(lavender)
-                Text(context.attributes.startedAt, style: .timer)
-                    .font(.system(size: 32, weight: .light, design: .rounded))
-                    .monospacedDigit().foregroundStyle(.white)
-                HStack(spacing: 7) {
-                    Circle().fill(micColor(context)).frame(width: 8, height: 8)
-                    Text(micLabel(context)).font(.subheadline.weight(.medium))
-                        .foregroundStyle(micColor(context))
+                HStack(spacing: 5) {
+                    Circle().fill(micColor(context)).frame(width: 7, height: 7)
+                    Text(micLabel(context)).font(.caption.weight(.semibold))
+                        .foregroundStyle(micColor(context)).lineLimit(1).minimumScaleFactor(0.65)
                 }
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     metric("Начало", value: context.attributes.startedAt.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)), icon: "clock")
                     metric("Звуковые события", value: String(context.state.events), icon: "waveform")
                 }
                 if #available(iOS 17.0, *) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 6) {
                         Button(intent: NightControlIntent(sessionId: context.attributes.sessionId,
                             action: context.state.microphone == "paused" ? "resume" : "pause")) {
                             Text(context.state.microphone == "paused" ? "Продолжить" : "Пауза")
-                                .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 8)
-                        }
-                        .buttonStyle(.bordered).tint(lavender)
+                                .font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                                .frame(maxWidth: .infinity).frame(height: 34)
+                                .background(lavender.opacity(0.17), in: RoundedRectangle(cornerRadius: 10))
+                                .foregroundStyle(lavender)
+                        }.buttonStyle(.plain)
                         .disabled(context.isStale || context.state.microphone == "unknown")
                         Button(intent: NightControlIntent(sessionId: context.attributes.sessionId, action: "finish")) {
-                            Text("Завершить").font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity).padding(.vertical, 8)
-                        }
-                        .buttonStyle(.borderedProminent).tint(lavender).foregroundStyle(panel)
+                            Text("Завершить").font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                                .frame(maxWidth: .infinity).frame(height: 34)
+                                .background(lavender, in: RoundedRectangle(cornerRadius: 10))
+                                .foregroundStyle(panel)
+                        }.buttonStyle(.plain)
                         .disabled(context.isStale)
                     }
                 } else {
-                    Text("Управление — в Sleep Tracker").font(.caption).foregroundStyle(lavender)
+                    Text("Управление — в Sleep Tracker").font(.caption2).foregroundStyle(lavender)
                 }
             }
-            .padding(14)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
             .activityBackgroundTint(panel)
             .activitySystemActionForegroundColor(lavender)
         } dynamicIsland: { context in
@@ -88,14 +97,14 @@ struct SleepNightActivity: Widget {
     }
 
     private func metric(_ label: String, value: String, icon: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
                 Image(systemName: icon).foregroundStyle(lavender)
                 Text(label).lineLimit(1).minimumScaleFactor(0.65)
             }.font(.caption2).foregroundStyle(lavender)
-            Text(value).font(.title2.weight(.medium)).monospacedDigit().foregroundStyle(.white)
+            Text(value).font(.system(size: 19, weight: .medium)).monospacedDigit().foregroundStyle(.white).lineLimit(1)
         }
-        .padding(9).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 8).padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading)
         .background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 13))
     }
     private func micLabel(_ context: ActivityViewContext<SleepNightAttributes>) -> String {

@@ -19,6 +19,7 @@ import 'features/analysis/periodic_report_service.dart';
 import 'features/notes/notes_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'theme/app_theme.dart';
+import 'theme/weather_glass_palette.dart';
 import 'features/security/app_lock_gate.dart';
 
 class SleepTrackerApp extends StatefulWidget {
@@ -57,10 +58,12 @@ class _SleepTrackerAppState extends State<SleepTrackerApp> {
       ),
     );
 
-    return ListenableBuilder(listenable: AppearanceSettings.instance, builder: (context, _) => MaterialApp(
+    return ListenableBuilder(listenable: AppearanceSettings.instance, builder: (context, _) => ValueListenableBuilder<HomeSky>(
+      valueListenable: _weather,
+      builder: (context, sky, _) => MaterialApp(
       title: 'Трекер сна',
       debugShowCheckedModeBanner: false,
-      theme: weatherPageTheme(AppTheme.dark),
+      theme: weatherPageTheme(WeatherGlassPalette.forSky(sky).applyTo(AppTheme.dark)),
       navigatorObservers: [_routeObserver],
       builder: (context, navigator) => WeatherRouteBackdrop(
         weather: _weather, active: _routeObserver.active,
@@ -73,14 +76,15 @@ class _SleepTrackerAppState extends State<SleepTrackerApp> {
       ],
       supportedLocales: const [Locale('ru', 'RU'), Locale('en', 'US')],
       locale: const Locale('ru', 'RU'),
-      home: AppLockGate(child: AppShell(onWeatherChanged: (value) => _weather.value = value)),
-    ));
+      home: AppLockGate(child: AppShell(sky: sky, onWeatherChanged: (value) => _weather.value = value)),
+    )));
   }
 }
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, this.onWeatherChanged});
+  const AppShell({super.key, this.onWeatherChanged, this.sky});
   final ValueChanged<HomeSky>? onWeatherChanged;
+  final HomeSky? sky;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -92,7 +96,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   void _updateWeather(HomeSky value) {
     if (!mounted) return;
-    if (value != _weather) setState(() => _weather = value);
+    if (widget.sky == null && value != _weather) setState(() => _weather = value);
     widget.onWeatherChanged?.call(value);
   }
   final _database = SleepDatabase.instance;
@@ -211,6 +215,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final sky = widget.sky ?? _weather;
     _pages[_index] ??= _createPage(_index);
     final pages = List<Widget>.generate(
       _pages.length,
@@ -246,9 +251,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 child: Transform.scale(
                   scale: _index == 0 ? 1 : 1.035,
                   child: Stack(fit: StackFit.expand, children: [
-                    DaylightLake(sky: _weather),
-                    WeatherAtmosphereLayer(atmosphere: _weather.weather,
-                      night: _weather.phase == HomeDayPhase.night, windy: _weather.windy),
+                    DaylightLake(sky: sky),
+                    WeatherAtmosphereLayer(atmosphere: sky.weather,
+                      night: sky.phase == HomeDayPhase.night, windy: sky.windy),
                   ]),
                 ),
               ),
@@ -258,7 +263,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         ]),
       ),
       bottomNavigationBar: NavigationBar(
-        backgroundColor: _index == 0 ? const Color(0xB30A1029) : null,
+        backgroundColor: WeatherGlassPalette.of(context).solid.withValues(alpha: .94),
         selectedIndex: _index,
         onDestinationSelected: (value) => setState(() => _index = value),
         destinations: const [

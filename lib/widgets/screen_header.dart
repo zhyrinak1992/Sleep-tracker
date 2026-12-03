@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
+import '../theme/weather_glass_palette.dart';
 
 /// Shared title block for the main content sections.
 class ScreenHeader extends StatelessWidget {
@@ -16,18 +16,12 @@ class ScreenHeader extends StatelessWidget {
   final IconData icon;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final palette = WeatherGlassPalette.of(context);
+    return Container(
     margin: const EdgeInsets.only(bottom: 18),
     padding: const EdgeInsets.fromLTRB(17, 17, 17, 17),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFF20264D), Color(0xFF151A38), Color(0xFF17172F)],
-      ),
-      borderRadius: BorderRadius.circular(22),
-      border: Border.all(color: AppTheme.border.withValues(alpha: 0.16)),
-    ),
+    decoration: palette.decoration(BorderRadius.circular(22)),
     child: Row(
       children: [
         Expanded(
@@ -45,13 +39,14 @@ class ScreenHeader extends StatelessWidget {
           width: 46,
           height: 46,
           decoration: BoxDecoration(
-            color: AppTheme.teal.withValues(alpha: 0.12),
+            color: palette.accent.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppTheme.teal.withValues(alpha: 0.18)),
+            border: Border.all(color: palette.accent.withValues(alpha: 0.18)),
           ),
-          child: Icon(icon, color: AppTheme.teal, size: 23),
+          child: Icon(icon, color: palette.accent, size: 23),
         ),
       ],
     ),
   );
+  }
 }

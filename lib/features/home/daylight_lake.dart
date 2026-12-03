@@ -4,27 +4,27 @@ import 'moonrise_backdrop.dart';
 import 'weather_atmosphere.dart';
 
 /// Lighting values are decorative; the astronomical phase and weather
-/// still come from HomeSky. The night palette is deliberately unchanged.
+/// still come from HomeSky. Avoid RGB clipping and washed-out highlights; night remains unchanged.
 typedef LakeLighting = ({double brightness, double saturation, double sepia,
   double hue, double redLift, double greenLift, double blueLift,
   LinearGradient sky, LinearGradient shade});
 
 LakeLighting lakeLighting(HomeDayPhase phase, WeatherAtmosphere weather) {
   final (brightness, saturation, sepia, hue, redLift, greenLift, blueLift) = switch (phase) {
-    HomeDayPhase.dawn => (2.05, .96, .18, 0.0, 20.0, 11.0, 15.0),
-    HomeDayPhase.day => (2.9, .88, 0.0, -12.0, 19.0, 28.0, 38.0),
-    HomeDayPhase.dusk => (1.75, 1.24, .12, 0.0, 18.0, 5.0, 8.0),
+    HomeDayPhase.dawn => (1.70, 1.15, .12, 0.0, 5.0, 2.0, 3.0),
+    HomeDayPhase.day => (2.15, 1.18, 0.0, -9.0, 2.0, 5.0, 9.0),
+    HomeDayPhase.dusk => (1.48, 1.22, .10, 0.0, 6.0, 1.0, 3.0),
     HomeDayPhase.night => (.88, .88, 0.0, 0.0, 0.0, 0.0, 0.0),
   };
   final sky = switch (phase) {
     HomeDayPhase.dawn => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-      colors: [Color(0x926C85C5), Color(0xA4F5B6CE), Color(0xA0FFCF9A), Color(0x18F1A8B5), Color(0x3DFFBA85)],
+      colors: [Color(0x805B649C), Color(0x8ACE7F9D), Color(0x85DB916D), Color(0x14AD5D88), Color(0x32C27966)],
       stops: [0, .28, .43, .64, 1]),
     HomeDayPhase.day => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-      colors: [Color(0xBC58A9EA), Color(0xA0B2DCFF), Color(0x4CA3D3EE), Color(0x1A82C8D9), Color(0x3877C9F0)],
+      colors: [Color(0x88417DB6), Color(0x785C9BC8), Color(0x5261ABC7), Color(0x1052A6B7), Color(0x294495BB)],
       stops: [0, .38, .55, .7, 1]),
     HomeDayPhase.dusk => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-      colors: [Color(0x9B7460BA), Color(0xA8E5799D), Color(0xB6FFAA6C), Color(0x18A65A8C), Color(0x55F28A64)],
+      colors: [Color(0x8B654DA6), Color(0x96D0638A), Color(0x9AE49B5E), Color(0x16944B80), Color(0x43DB7958)],
       stops: [0, .27, .43, .65, 1]),
     HomeDayPhase.night => const LinearGradient(colors: [Colors.transparent, Colors.transparent]),
   };
@@ -34,7 +34,7 @@ LakeLighting lakeLighting(HomeDayPhase phase, WeatherAtmosphere weather) {
       dark ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
         colors: [Color(0x602C3C64), Color(0x28293B4B), Color(0x70101C39)], stops: [0, .5, 1])
       : const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-        colors: [Color(0x302C3C64), Color(0x14293B4B), Color(0x40101C39)], stops: [0, .5, 1]),
+        colors: [Color(0x472C4268), Color(0x19213955), Color(0x4C132A46)], stops: [0, .5, 1]),
     WeatherAtmosphere.storm =>
       dark ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
         colors: [Color(0x9414132F), Color(0x48252344), Color(0x730C142E)], stops: [0, .55, 1])
@@ -47,7 +47,12 @@ LakeLighting lakeLighting(HomeDayPhase phase, WeatherAtmosphere weather) {
       colors: [Color(0x1207112A), Colors.transparent, Color(0x08101630), Color(0x300A1026)],
       stops: [0, .25, .55, 1]),
   };
-  return (brightness: brightness, saturation: saturation, sepia: sepia, hue: hue,
+  final weatherFactor = dark ? 1.0 : switch (weather) {
+    WeatherAtmosphere.overcast => .94, WeatherAtmosphere.fog => .96,
+    WeatherAtmosphere.rain => .91, WeatherAtmosphere.storm => .86,
+    WeatherAtmosphere.snow => .97, _ => 1.0,
+  };
+  return (brightness: brightness * weatherFactor, saturation: saturation, sepia: sepia, hue: hue,
     redLift: redLift, greenLift: greenLift, blueLift: blueLift, sky: sky, shade: shade);
 }
 

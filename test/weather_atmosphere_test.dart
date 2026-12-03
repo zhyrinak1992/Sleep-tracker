@@ -10,6 +10,9 @@ void main() {
       final evening = lakeLighting(HomeDayPhase.dusk, weather);
       final night = lakeLighting(HomeDayPhase.night, weather);
       expect(day.brightness, greaterThan(morning.brightness));
+      expect(day.brightness, lessThan(2.3));
+      expect(day.saturation, greaterThan(1.0));
+      expect(day.redLift + day.greenLift + day.blueLift, lessThan(20));
       expect(morning.brightness, greaterThan(evening.brightness));
       expect(evening.brightness, greaterThan(night.brightness));
       expect(day.blueLift, greaterThan(day.redLift));

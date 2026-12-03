@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../data/appearance_settings.dart';
 import '../../widgets/night_glass_style.dart';
+import '../../theme/weather_glass_palette.dart';
 
-const _lavender = Color(0xFFD8C4FF);
 const _muted = Color(0xFFD0C8E6);
 
 class LatestNightSummary extends StatelessWidget {
@@ -23,6 +23,7 @@ class LatestNightSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = WeatherGlassPalette.of(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(26),
       child: BackdropFilter(
@@ -30,7 +31,7 @@ class LatestNightSummary extends StatelessWidget {
         child: Container(
           key: const ValueKey('latest-night-glass'),
           padding: const EdgeInsets.all(14),
-          decoration: NightGlassStyle.decoration(BorderRadius.circular(26)),
+          decoration: NightGlassStyle.decoration(BorderRadius.circular(26), context: context),
           child: Column(
       key: const ValueKey('latest-night-summary'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -40,7 +41,7 @@ class LatestNightSummary extends StatelessWidget {
             fontSize: 23, color: Colors.white, fontStyle: FontStyle.normal,
             fontFamily: AppearanceSettings.instance.font.family))),
           if (date != null) Text(DateFormat('d MMMM, HH:mm', 'ru').format(date!),
-            style: const TextStyle(fontSize: 12, color: _muted)),
+            style: TextStyle(fontSize: 12, color: palette.muted)),
         ]),
         const SizedBox(height: 8),
         if (loading)
@@ -63,26 +64,25 @@ class LatestNightSummary extends StatelessWidget {
             _NightFact(icon: Icons.bed_outlined, label: 'В постели', value: inBed),
           ]),
           const SizedBox(height: 12),
-          const Divider(height: 10, color: Color(0x38D8C4FF)),
+          Divider(height: 10, color: palette.accent.withValues(alpha: .22)),
           Semantics(button: onAudioEvents != null, child: InkWell(
             key: const ValueKey('latest-night-audio'), borderRadius: BorderRadius.circular(12),
-            onTap: onAudioEvents, child: _line(Icons.graphic_eq_rounded, 'Звуковые события', events, link: onAudioEvents != null))),
-          const Divider(height: 10, color: Color(0x20D8C4FF)),
-          _line(Icons.favorite_border_rounded, 'Самочувствие', rating),
-          const Divider(height: 12, color: Color(0x38D8C4FF)),
+            onTap: onAudioEvents, child: _line(palette, Icons.graphic_eq_rounded, 'Звуковые события', events, link: onAudioEvents != null))),
+          Divider(height: 10, color: palette.accent.withValues(alpha: .13)),
+          _line(palette, Icons.favorite_border_rounded, 'Самочувствие', rating),
+          Divider(height: 12, color: palette.accent.withValues(alpha: .22)),
           const SizedBox(height: 5),
           if (onMorningReport != null)
             DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(24),
-                gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                  colors: [Color(0x406F629D), Color(0x509C78C3)]),
-                border: Border.all(color: const Color(0x77D8C4FF)),
-                boxShadow: const [BoxShadow(color: Color(0x209F74E5), blurRadius: 10)],
+                gradient: palette.buttonGradient,
+                border: Border.all(color: palette.border),
+                boxShadow: [BoxShadow(color: palette.accent.withValues(alpha: .12), blurRadius: 10)],
               ),
               child: TextButton.icon(onPressed: onMorningReport,
                 style: TextButton.styleFrom(minimumSize: const Size(44, 44),
-                  shape: const StadiumBorder(), foregroundColor: const Color(0xFFEBD7FF)),
+                  shape: const StadiumBorder(), foregroundColor: palette.accent),
                 icon: const Icon(Icons.wb_sunny_outlined, size: 20),
                 label: const Text('Заполнить утренний отчёт', textAlign: TextAlign.center)),
             ),
@@ -98,14 +98,14 @@ class LatestNightSummary extends StatelessWidget {
     );
   }
 
-  Widget _line(IconData icon, String label, String value, {bool link = false}) => Padding(
+  Widget _line(WeatherGlassPalette palette, IconData icon, String label, String value, {bool link = false}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
     child: Row(children: [
-      Icon(icon, size: 19, color: _lavender),
+      Icon(icon, size: 19, color: palette.accent),
       const SizedBox(width: 8),
-      Expanded(child: Text(label, style: const TextStyle(color: _muted, fontSize: 13))),
+      Expanded(child: Text(label, style: TextStyle(color: palette.muted, fontSize: 13))),
       Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-      if (link) const Padding(padding: EdgeInsets.only(left: 5), child: Icon(Icons.chevron_right, size: 18, color: _lavender)),
+      if (link) Padding(padding: const EdgeInsets.only(left: 5), child: Icon(Icons.chevron_right, size: 18, color: palette.accent)),
     ]),
   );
 }
@@ -115,25 +115,27 @@ class _NightFact extends StatelessWidget {
   final IconData icon;
   final String label, value;
   @override
-  Widget build(BuildContext context) => Expanded(
+  Widget build(BuildContext context) {
+    final palette = WeatherGlassPalette.of(context);
+    return Expanded(
     child: Container(
       padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0x66D8C4FF)),
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: [Color(0x456F659F), Color(0x25342D62), Color(0x456B509A)]),
+        border: Border.all(color: palette.border),
+        gradient: palette.insetGradient,
       ),
       child: Column(children: [
-        Icon(icon, color: _lavender, size: 24),
+        Icon(icon, color: palette.accent, size: 24),
         const SizedBox(height: 5),
         FittedBox(fit: BoxFit.scaleDown, child: Text(value,
           maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600))),
         const SizedBox(height: 3),
-        Text(label, textAlign: TextAlign.center, style: const TextStyle(color: _muted, fontSize: 10)),
+        Text(label, textAlign: TextAlign.center, style: TextStyle(color: palette.muted, fontSize: 10)),
       ]),
     ),
   );
+  }
 }
 
 /// Uses the existing non-overlapping stage totals. Generic/unknown sleep
@@ -214,11 +216,11 @@ class _PhaseArc extends StatelessWidget {
     );
   }
 
-  Widget _moon() => const SizedBox(width: 42, height: 32, child: Stack(
+  Widget _moon(BuildContext context) => SizedBox(width: 42, height: 32, child: Stack(
     alignment: Alignment.center, children: [
-      Positioned(left: 2, bottom: 0, child: Icon(Icons.nightlight_round, color: _lavender, size: 30,
-        shadows: [Shadow(color: Color(0x88C693F5), blurRadius: 10)])),
-      Positioned(right: 0, top: 0, child: Icon(Icons.auto_awesome, color: Color(0xFFE6BBFF), size: 17)),
+      Positioned(left: 2, bottom: 0, child: Icon(Icons.nightlight_round, color: WeatherGlassPalette.of(context).accent, size: 30,
+        shadows: [Shadow(color: WeatherGlassPalette.of(context).accent.withValues(alpha: .45), blurRadius: 10)])),
+      Positioned(right: 0, top: 0, child: Icon(Icons.auto_awesome, color: WeatherGlassPalette.of(context).secondary, size: 17)),
     ],
   ));
 
@@ -243,7 +245,7 @@ class _PhaseArc extends StatelessWidget {
       return Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Stack(
         alignment: Alignment.center, children: [
           Padding(padding: const EdgeInsets.symmetric(horizontal: 42), child: Column(children: [
-            _moon(), const SizedBox(height: 5), _time(),
+            _moon(context), const SizedBox(height: 5), _time(),
             const Text('Продолжительность сна', textAlign: TextAlign.center,
               style: TextStyle(color: _muted, fontSize: 11)),
             const SizedBox(height: 3),
@@ -266,7 +268,7 @@ class _PhaseArc extends StatelessWidget {
                   painter: _NightArcPainter(values),
                   child: Padding(padding: const EdgeInsets.fromLTRB(25, 30, 25, 5), child: Column(
                     mainAxisAlignment: MainAxisAlignment.end, children: [
-                      _moon(), const SizedBox(height: 3), _time(),
+                      _moon(context), const SizedBox(height: 3), _time(),
                     ],
                   )),
                 ),

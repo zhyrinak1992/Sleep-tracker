@@ -17,6 +17,7 @@ import '../../models/sleep_session.dart';
 import '../diary/sleep_session_detail_screen.dart';
 import '../diary/sleep_night_audio_card.dart';
 import '../../theme/app_theme.dart';
+import '../../theme/weather_glass_palette.dart';
 import '../../widgets/storage_warning_banner.dart';
 import 'home_environment_card.dart';
 import 'moonrise_backdrop.dart';
@@ -628,6 +629,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
+    final palette = WeatherGlassPalette.of(context);
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
@@ -640,13 +642,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           else
           Container(
             constraints: const BoxConstraints(minHeight: 130),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(32),
-              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                colors: [Color(0x5E2A3655), Color(0x6B0E1833)]),
-              border: Border.all(color: const Color(0xFF8170B5).withValues(alpha: .28)),
-              boxShadow: [BoxShadow(color: const Color(0xFF8E67C9).withValues(alpha: .13), blurRadius: 32, spreadRadius: 1)],
-            ),
+            decoration: palette.decoration(BorderRadius.circular(32)),
             child: Center(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
@@ -661,7 +657,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         const SizedBox(height: 8),
                         Text('Начало: ${DateFormat('HH:mm').format(_open!.startedAt)}',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: Color(0xFFC8BEDF), fontSize: 13)),
+                          style: TextStyle(color: palette.muted, fontSize: 13)),
                         const SizedBox(height: 10),
                         SizedBox(
                           width: double.infinity,
@@ -669,9 +665,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(30),
-                              gradient: const LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight,
-                                colors: [Color(0xFFEEE1FF), Color(0xFFBAA8FA), Color(0xFFA29CE9)]),
-                              boxShadow: [BoxShadow(color: const Color(0xFFC18CF3).withValues(alpha: .32),
+                              gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight,
+                                colors: [palette.muted, palette.accent, palette.secondary]),
+                              boxShadow: [BoxShadow(color: palette.accent.withValues(alpha: .32),
                                 blurRadius: 24, offset: const Offset(0, 7))],
                             ),
                             child: FilledButton.icon(
@@ -682,7 +678,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 backgroundColor: Colors.transparent,
                                 disabledBackgroundColor: Colors.transparent,
                                 shadowColor: Colors.transparent,
-                                foregroundColor: const Color(0xFF211638),
+                                foregroundColor: palette.solid,
                                 shape: const StadiumBorder(),
                                 textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: .2),
                               ),
@@ -715,20 +711,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 valueListenable: AudioObservationService.instance.paused,
                 builder: (context, paused, _) => Container(
                   padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(24),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xA0163B52), Color(0xA00D2036)],
-                    ),
-                    border: Border.all(color: AppTheme.teal.withValues(alpha: .35)),
-                    boxShadow: [BoxShadow(
-                      color: AppTheme.teal.withValues(alpha: .08),
-                      blurRadius: 24,
-                      spreadRadius: 1,
-                    )],
-                  ),
+                  decoration: palette.decoration(BorderRadius.circular(24)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -736,12 +719,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         Container(
                           width: 42, height: 42,
                           decoration: BoxDecoration(
-                            color: AppTheme.teal.withValues(alpha: .12),
+                            color: palette.accent.withValues(alpha: .12),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
                             observing && !paused ? Icons.graphic_eq_rounded : Icons.mic_off_outlined,
-                            color: AppTheme.teal,
+                            color: palette.accent,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -759,7 +742,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           ],
                         )),
                         if (observing && !paused)
-                          const Icon(Icons.circle, size: 10, color: AppTheme.teal),
+                          Icon(Icons.circle, size: 10, color: palette.accent),
                       ]),
                       const SizedBox(height: 14),
                       Text(

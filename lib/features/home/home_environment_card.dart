@@ -10,6 +10,7 @@ import '../../data/weather_service.dart';
 import '../../data/sleep_database.dart';
 import '../analysis/moon_phase_analytics.dart';
 import 'weather_atmosphere.dart';
+import '../../theme/weather_glass_palette.dart';
 
 class HomeEnvironmentCard extends StatefulWidget {
   const HomeEnvironmentCard({super.key, required this.database, this.onWeatherChanged});
@@ -183,6 +184,7 @@ class HomeEnvironmentStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = WeatherGlassPalette.of(context);
     final index = phaseIndex.clamp(0, 7).toInt();
     String description(HomeMetric metric) => switch (metric) {
       HomeMetric.moon => MoonPhaseAnalytics.labels[index],
@@ -191,9 +193,9 @@ class HomeEnvironmentStrip extends StatelessWidget {
       _ => weatherDetails,
     };
     return Padding(padding: const EdgeInsets.only(bottom: 12), child: Material(
-      color: const Color(0x80211B43),
+      color: palette.solid.withValues(alpha: .82),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: Color(0x559F80C8))),
+        side: BorderSide(color: palette.border)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(onTap: onRefresh, child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
@@ -223,7 +225,7 @@ class _EnvironmentReading extends StatelessWidget {
       child: Semantics(label: detail, excludeSemantics: true,
         child: Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: Column(
           mainAxisSize: MainAxisSize.min, children: [
-            IconTheme(data: const IconThemeData(color: Color(0xFFE8C7F6)), child: icon),
+            IconTheme(data: IconThemeData(color: WeatherGlassPalette.of(context).accent), child: icon),
             const SizedBox(height: 5),
             FittedBox(fit: BoxFit.scaleDown, child: Text(value, maxLines: 1, softWrap: false,
               style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600))),
