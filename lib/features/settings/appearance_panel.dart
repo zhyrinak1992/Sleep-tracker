@@ -4,11 +4,12 @@ import '../../data/home_health_metrics.dart';
 import '../../data/sleep_database.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/section_card.dart';
+import '../home/weather_route_backdrop.dart';
 
 final _appearance = AppearanceSettings.instance;
 
 void _open(BuildContext context, Widget page) {
-  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  Navigator.of(context).push(WeatherImmediateRoute<void>(builder: (_) => page));
 }
 
 class AppearancePanel extends StatelessWidget {
