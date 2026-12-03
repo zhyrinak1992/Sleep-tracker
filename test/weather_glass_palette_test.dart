@@ -18,6 +18,7 @@ void main() {
         for (final c in cloud.gradient.colors) {
           final composite = Color.alphaBlend(c, Colors.white);
           expect(1.05 / (composite.computeLuminance() + .05), greaterThan(4.5));
+          expect(c.a, lessThan(.82));
         }
       }
     }

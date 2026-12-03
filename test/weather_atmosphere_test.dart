@@ -1,28 +1,41 @@
+import 'dart:ui' as ui;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sleep_tracker/features/home/daylight_lake.dart';
 import 'package:sleep_tracker/features/home/weather_atmosphere.dart';
 
 void main() {
-  test('lighting is clearly differentiated for all weather types and preserves night', () {
-    for (final weather in WeatherAtmosphere.values) {
-      final morning = lakeLighting(HomeDayPhase.dawn, weather);
-      final day = lakeLighting(HomeDayPhase.day, weather);
-      final evening = lakeLighting(HomeDayPhase.dusk, weather);
-      final night = lakeLighting(HomeDayPhase.night, weather);
-      expect(day.brightness, greaterThan(morning.brightness));
-      expect(day.brightness, lessThan(2.3));
-      expect(day.saturation, greaterThan(1.0));
-      expect(day.redLift + day.greenLift + day.blueLift, lessThan(20));
-      expect(morning.brightness, greaterThan(evening.brightness));
-      expect(evening.brightness, greaterThan(night.brightness));
-      expect(day.blueLift, greaterThan(day.redLift));
-      expect(evening.redLift, greaterThan(evening.blueLift));
-      expect(morning.sky.colors, isNot(equals(evening.sky.colors)));
-      expect(day.sky.colors, isNot(equals(morning.sky.colors)));
-      expect(night.brightness, .88);
-      expect(night.redLift + night.greenLift + night.blueLift, 0);
-      expect(day.shade.colors.first.a, lessThan(night.shade.colors.first.a));
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('four separate full-color scenes are real bundled images', () async {
+    final names=HomeDayPhase.values.map(lakeAssetForPhase).toSet();
+    expect(names.length,4);
+    for(final asset in names) {
+      final bytes=await rootBundle.load(asset);
+      final codec=await ui.instantiateImageCodec(bytes.buffer.asUint8List(bytes.offsetInBytes,bytes.lengthInBytes));
+      final frame=await codec.getNextFrame();
+      expect(frame.image.width,512);
+      expect(frame.image.height,768);
+      frame.image.dispose(); codec.dispose();
     }
+  });
+  test('sun and moon are hidden in overcast and unknown weather', () {
+    for(final weather in WeatherAtmosphere.values) {
+      expect(lakeCelestialOpacity(weather)>0,
+        weather==WeatherAtmosphere.clear || weather==WeatherAtmosphere.cloudy);
+      for(final phase in HomeDayPhase.values) {
+        expect(lakeWeatherShade(weather,phase).colors.last.a,0);
+      }
+    }
+    expect(lakeWeatherShade(WeatherAtmosphere.overcast,HomeDayPhase.day).colors.first.a,
+      greaterThan(lakeWeatherShade(WeatherAtmosphere.clear,HomeDayPhase.day).colors.first.a));
+  });
+  test('water and branches move in a loop; mountains remain stationary', () {
+    expect(lakeMotionOffset(.65,.65,.25,windy:false),isNot(ui.Offset.zero));
+    expect(lakeMotionOffset(.15,.14,.25,windy:false),isNot(ui.Offset.zero));
+    expect(lakeMotionOffset(.60,.34,.25,windy:false),ui.Offset.zero);
+    final a=lakeMotionOffset(.65,.65,0,windy:false);
+    final b=lakeMotionOffset(.65,.65,1,windy:false);
+    expect((a-b).distance,lessThan(1e-10));
   });
 
   test('all 28 preview combinations remain distinct; unknown is separate', () {

@@ -226,7 +226,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       // Preserve the approved root composition; nested pages reveal the
       // separate shared navigator backdrop instead.
       backgroundColor: AppTheme.background,
-      extendBody: _index == 0,
+      extendBody: true,
       body: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -262,8 +262,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           SafeArea(child: IndexedStack(index: _index, children: pages)),
         ]),
       ),
-      bottomNavigationBar: NavigationBar(
-        backgroundColor: WeatherGlassPalette.of(context).solid.withValues(alpha: .94),
+      bottomNavigationBar: SafeArea(top: false, minimum: const EdgeInsets.fromLTRB(8,0,8,8),
+        child: ClipRRect(borderRadius: BorderRadius.circular(26), child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8), child: NavigationBar(
+        backgroundColor: WeatherGlassPalette.of(context).solid.withValues(alpha: .78),
         selectedIndex: _index,
         onDestinationSelected: (value) => setState(() => _index = value),
         destinations: const [
@@ -274,7 +276,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           NavigationDestination(icon: Icon(Icons.favorite_outline_rounded), label: 'Здоровье'),
           NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Настройки'),
         ],
-      ),
+      )))),
     );
   }
 }

@@ -5,7 +5,7 @@ import '../../data/appearance_settings.dart';
 import '../../widgets/night_glass_style.dart';
 import '../../theme/weather_glass_palette.dart';
 
-const _muted = Color(0xFFD0C8E6);
+const _muted = Color(0xFFF6E6DC);
 
 class LatestNightSummary extends StatelessWidget {
   const LatestNightSummary({super.key, required this.loading, required this.date,

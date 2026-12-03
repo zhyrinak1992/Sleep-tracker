@@ -17,6 +17,11 @@ void main() {
     expect(theme.dialogTheme, base.dialogTheme);
     expect(theme.navigationBarTheme, base.navigationBarTheme);
     expect(theme.colorScheme, base.colorScheme);
+    for (final platform in TargetPlatform.values) {
+      final transition = theme.pageTransitionsTheme.builders[platform]!;
+      expect(transition.transitionDuration, Duration.zero);
+      expect(transition.reverseTransitionDuration, Duration.zero);
+    }
   });
 
   testWidgets('nested pages share current weather; root and special night scene keep their own background', (tester) async {

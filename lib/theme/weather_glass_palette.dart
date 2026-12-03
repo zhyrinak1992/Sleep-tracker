@@ -6,20 +6,26 @@ import '../features/home/weather_atmosphere.dart';
 class WeatherGlassPalette extends ThemeExtension<WeatherGlassPalette> {
   const WeatherGlassPalette({required this.top, required this.middle,
     required this.bottom, required this.accent, required this.muted,
-    required this.secondary});
+    required this.secondary, this.phase = HomeDayPhase.night});
+  final HomeDayPhase phase;
   final Color top, middle, bottom, accent, muted, secondary;
+  // Warm smoked beige glass, with reflected tones of the four landscapes.
+  // Lower alpha than Build 47; white and cream text retain a dark backing.
   static const night = WeatherGlassPalette(
-    top: Color(0x90404B83), middle: Color(0xA01C234B), bottom: Color(0x904C3D7E),
-    accent: Color(0xFFD8C4FF), muted: Color(0xFFD0C8E6), secondary: Color(0xFFFFC6D9));
+    top: Color(0xB34D4147), middle: Color(0xC23D343C), bottom: Color(0xB94F3B38),
+    accent: Color(0xFFFFDDBF), muted: Color(0xFFF7E5D9), secondary: Color(0xFFFFD5BB));
   static const dawn = WeatherGlassPalette(
-    top: Color(0xDA624765), middle: Color(0xE44C3558), bottom: Color(0xD96B465F),
-    accent: Color(0xFFF4C8D1), muted: Color(0xFFF2DCE8), secondary: Color(0xFFFFDCB9));
+    phase: HomeDayPhase.dawn,
+    top: Color(0xC4573B39), middle: Color(0xCA594039), bottom: Color(0xC4604439),
+    accent: Color(0xFFFFDCC0), muted: Color(0xFFFFEDE4), secondary: Color(0xFFFFD7C2));
   static const day = WeatherGlassPalette(
-    top: Color(0xD42C597B), middle: Color(0xE31A3E5D), bottom: Color(0xD52C6177),
-    accent: Color(0xFFC0E5FF), muted: Color(0xFFE0EEF9), secondary: Color(0xFFBDEDDD));
+    phase: HomeDayPhase.day,
+    top: Color(0xC44C4C39), middle: Color(0xCA29474B), bottom: Color(0xC435504B),
+    accent: Color(0xFFFFE2B9), muted: Color(0xFFFFF1D9), secondary: Color(0xFFFFDCB8));
   static const dusk = WeatherGlassPalette(
-    top: Color(0xD65D436E), middle: Color(0xE5422B55), bottom: Color(0xDA75485D),
-    accent: Color(0xFFF4C3D7), muted: Color(0xFFF3DEED), secondary: Color(0xFFFFD5AC));
+    phase: HomeDayPhase.dusk,
+    top: Color(0xC45A3C3D), middle: Color(0xCA4E343B), bottom: Color(0xC4603F39),
+    accent: Color(0xFFFFDCBF), muted: Color(0xFFFFE9DF), secondary: Color(0xFFFFCDB8));
 
   static WeatherGlassPalette of(BuildContext context) =>
     Theme.of(context).extension<WeatherGlassPalette>() ?? night;
@@ -37,21 +43,21 @@ class WeatherGlassPalette extends ThemeExtension<WeatherGlassPalette> {
     };
     if (fraction == 0) return base;
     Color cool(Color color) => Color.lerp(color,
-      const Color(0xFF344C69).withValues(alpha: color.a), fraction)!;
+      const Color(0xFF44484B).withValues(alpha: color.a), fraction * .55)!;
     return base.copyWith(top: cool(base.top), middle: cool(base.middle),
       bottom: cool(base.bottom),
-      accent: Color.lerp(base.accent, const Color(0xFFC8DBF6), fraction));
+      accent: Color.lerp(base.accent, const Color(0xFFFFE8D0), fraction));
   }
 
   Color get solid => middle.withValues(alpha: 1);
-  Color get border => accent.withValues(alpha: .53);
+  Color get border => accent.withValues(alpha: .58);
   LinearGradient get gradient => LinearGradient(begin: Alignment.topLeft,
     end: Alignment.bottomRight, colors: [top, middle, bottom]);
   LinearGradient get opaqueGradient => LinearGradient(begin: Alignment.topLeft,
     end: Alignment.bottomRight, colors: [top.withValues(alpha: 1), solid, bottom.withValues(alpha: 1)]);
   LinearGradient get insetGradient => LinearGradient(begin: Alignment.topLeft,
     end: Alignment.bottomRight, colors: [top.withValues(alpha: .38),
-      middle.withValues(alpha: .23), bottom.withValues(alpha: .38)]);
+      middle.withValues(alpha: .18), bottom.withValues(alpha: .28)]);
   LinearGradient get buttonGradient => LinearGradient(begin: Alignment.topLeft,
     end: Alignment.bottomRight, colors: [top.withValues(alpha: .65), bottom.withValues(alpha: .75)]);
   BoxDecoration decoration(BorderRadius radius) => BoxDecoration(
@@ -59,14 +65,15 @@ class WeatherGlassPalette extends ThemeExtension<WeatherGlassPalette> {
 
   @override
   WeatherGlassPalette copyWith({Color? top, Color? middle, Color? bottom,
-    Color? accent, Color? muted, Color? secondary}) => WeatherGlassPalette(
+    Color? accent, Color? muted, Color? secondary, HomeDayPhase? phase}) => WeatherGlassPalette(
+      phase: phase ?? this.phase,
       top: top ?? this.top, middle: middle ?? this.middle, bottom: bottom ?? this.bottom,
       accent: accent ?? this.accent, muted: muted ?? this.muted, secondary: secondary ?? this.secondary);
 
   @override
   WeatherGlassPalette lerp(covariant WeatherGlassPalette? other, double t) {
     if (other == null) return this;
-    return WeatherGlassPalette(top: Color.lerp(top, other.top, t)!,
+    return WeatherGlassPalette(phase: t < .5 ? phase : other.phase, top: Color.lerp(top, other.top, t)!,
       middle: Color.lerp(middle, other.middle, t)!, bottom: Color.lerp(bottom, other.bottom, t)!,
       accent: Color.lerp(accent, other.accent, t)!, muted: Color.lerp(muted, other.muted, t)!,
       secondary: Color.lerp(secondary, other.secondary, t)!);
@@ -78,9 +85,11 @@ class WeatherGlassPalette extends ThemeExtension<WeatherGlassPalette> {
     return base.copyWith(
       extensions: [...base.extensions.values.where((e) => e is! WeatherGlassPalette), this],
       colorScheme: scheme,
+      textTheme: base.textTheme.apply(bodyColor: muted, displayColor: Colors.white),
+      iconTheme: base.iconTheme.copyWith(color: accent),
       cardTheme: base.cardTheme.copyWith(color: solid),
       navigationBarTheme: base.navigationBarTheme.copyWith(
-        backgroundColor: solid.withValues(alpha: .94),
+        backgroundColor: solid.withValues(alpha: .78),
         indicatorColor: accent.withValues(alpha: .18),
         labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
           fontSize: 10.5, fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,

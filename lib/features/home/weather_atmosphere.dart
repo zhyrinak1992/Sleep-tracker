@@ -146,7 +146,7 @@ class _WeatherPainter extends CustomPainter {
     final rain = atmosphere == WeatherAtmosphere.rain || atmosphere == WeatherAtmosphere.storm;
     final storm = atmosphere == WeatherAtmosphere.storm;
     final overcast = atmosphere == WeatherAtmosphere.overcast;
-    final count = atmosphere == WeatherAtmosphere.clear ? 0 : atmosphere == WeatherAtmosphere.cloudy ? 5 : 10;
+    final count = atmosphere == WeatherAtmosphere.clear ? 0 : atmosphere == WeatherAtmosphere.cloudy ? 5 : overcast ? 16 : 10;
     final cloudColor = night ? const Color(0xFF9BA7D2)
         : storm ? const Color(0xFF35394F)
         : overcast ? const Color(0xFF8397AE) : fog ? const Color(0xFFAFBED1) : const Color(0xFFC5D4E5);
@@ -156,7 +156,7 @@ class _WeatherPainter extends CustomPainter {
       final y = (fog ? .53 + seedY * .13 : .04 + seedY * .35) * h;
       final rect = Rect.fromCenter(center: Offset(x, y), width: w * (.46 + radius * .5), height: h * (fog ? .11 : .11 + speed * .09));
       final alpha = night ? (fog ? .35 : storm ? .5 : atmosphere == WeatherAtmosphere.cloudy ? .28 : .34)
-        : (fog ? .28 : storm ? .5 : atmosphere == WeatherAtmosphere.cloudy ? .23 : .29);
+        : (fog ? .28 : storm ? .5 : overcast ? .49 : atmosphere == WeatherAtmosphere.cloudy ? .23 : .29);
       canvas.drawOval(rect, Paint()..shader = RadialGradient(
         colors: [cloudColor.withValues(alpha: alpha), cloudColor.withValues(alpha: storm ? .32 : .16),
           cloudColor.withValues(alpha: 0)], stops: const [0, .55, 1],

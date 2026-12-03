@@ -1,74 +1,81 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'moonrise_backdrop.dart';
 import 'weather_atmosphere.dart';
 
-/// Lighting values are decorative; the astronomical phase and weather
-/// still come from HomeSky. Avoid RGB clipping and washed-out highlights; night remains unchanged.
-typedef LakeLighting = ({double brightness, double saturation, double sepia,
-  double hue, double redLift, double greenLift, double blueLift,
-  LinearGradient sky, LinearGradient shade});
+/// Four independently painted versions of the same lake. No RGB boosting
+/// or screen-blending of a night image into daytime.
+String lakeAssetForPhase(HomeDayPhase phase) => 'assets/weather_lake/${phase.name}.webp';
 
-LakeLighting lakeLighting(HomeDayPhase phase, WeatherAtmosphere weather) {
-  final (brightness, saturation, sepia, hue, redLift, greenLift, blueLift) = switch (phase) {
-    HomeDayPhase.dawn => (1.70, 1.15, .12, 0.0, 5.0, 2.0, 3.0),
-    HomeDayPhase.day => (2.15, 1.18, 0.0, -9.0, 2.0, 5.0, 9.0),
-    HomeDayPhase.dusk => (1.48, 1.22, .10, 0.0, 6.0, 1.0, 3.0),
-    HomeDayPhase.night => (.88, .88, 0.0, 0.0, 0.0, 0.0, 0.0),
+double lakeCelestialOpacity(WeatherAtmosphere weather) => switch (weather) {
+  WeatherAtmosphere.clear => 1,
+  WeatherAtmosphere.cloudy => .30,
+  _ => 0,
+};
+
+/// Clouds change the sky, not the saturation of the entire landscape.
+LinearGradient lakeWeatherShade(WeatherAtmosphere weather, HomeDayPhase phase) {
+  final night = phase == HomeDayPhase.night;
+  final tint = switch (weather) {
+    WeatherAtmosphere.storm => const Color(0xFF202C49),
+    WeatherAtmosphere.overcast => night ? const Color(0xFF17253E) : const Color(0xFF52657D),
+    WeatherAtmosphere.rain || WeatherAtmosphere.snow => const Color(0xFF485C73),
+    WeatherAtmosphere.fog => const Color(0xFF8293A4),
+    _ => const Color(0xFF26364C),
   };
-  final sky = switch (phase) {
-    HomeDayPhase.dawn => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-      colors: [Color(0x805B649C), Color(0x8ACE7F9D), Color(0x85DB916D), Color(0x14AD5D88), Color(0x32C27966)],
-      stops: [0, .28, .43, .64, 1]),
-    HomeDayPhase.day => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-      colors: [Color(0x88417DB6), Color(0x785C9BC8), Color(0x5261ABC7), Color(0x1052A6B7), Color(0x294495BB)],
-      stops: [0, .38, .55, .7, 1]),
-    HomeDayPhase.dusk => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-      colors: [Color(0x8B654DA6), Color(0x96D0638A), Color(0x9AE49B5E), Color(0x16944B80), Color(0x43DB7958)],
-      stops: [0, .27, .43, .65, 1]),
-    HomeDayPhase.night => const LinearGradient(colors: [Colors.transparent, Colors.transparent]),
+  final strength = switch (weather) {
+    WeatherAtmosphere.overcast => .48, WeatherAtmosphere.storm => .65,
+    WeatherAtmosphere.rain => .40, WeatherAtmosphere.snow => .33,
+    WeatherAtmosphere.fog => .25, WeatherAtmosphere.cloudy => .09,
+    _ => 0.0,
   };
-  final dark = phase == HomeDayPhase.night;
-  final shade = switch (weather) {
-    WeatherAtmosphere.overcast || WeatherAtmosphere.rain || WeatherAtmosphere.snow || WeatherAtmosphere.fog =>
-      dark ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-        colors: [Color(0x602C3C64), Color(0x28293B4B), Color(0x70101C39)], stops: [0, .5, 1])
-      : const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-        colors: [Color(0x472C4268), Color(0x19213955), Color(0x4C132A46)], stops: [0, .5, 1]),
-    WeatherAtmosphere.storm =>
-      dark ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-        colors: [Color(0x9414132F), Color(0x48252344), Color(0x730C142E)], stops: [0, .55, 1])
-      : const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-        colors: [Color(0x6014132F), Color(0x28252344), Color(0x460C142E)], stops: [0, .55, 1]),
-    _ => dark ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-      colors: [Color(0x3007112A), Colors.transparent, Color(0x14101630), Color(0x4D0A1026)],
-      stops: [0, .25, .55, 1])
-    : const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-      colors: [Color(0x1207112A), Colors.transparent, Color(0x08101630), Color(0x300A1026)],
-      stops: [0, .25, .55, 1]),
-  };
-  final weatherFactor = dark ? 1.0 : switch (weather) {
-    WeatherAtmosphere.overcast => .94, WeatherAtmosphere.fog => .96,
-    WeatherAtmosphere.rain => .91, WeatherAtmosphere.storm => .86,
-    WeatherAtmosphere.snow => .97, _ => 1.0,
-  };
-  return (brightness: brightness * weatherFactor, saturation: saturation, sepia: sepia, hue: hue,
-    redLift: redLift, greenLift: greenLift, blueLift: blueLift, sky: sky, shade: shade);
+  return LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+    colors: [tint.withValues(alpha: strength), tint.withValues(alpha: strength * .70),
+      tint.withValues(alpha: .02 * strength), tint.withValues(alpha: 0)],
+    stops: const [0, .34, .57, 1]);
 }
 
-/// Native decorative port of the approved "Живое озеро" preview.
-/// Uses the existing animated water and still image, not demo sleep data.
-/// Lighting is illustrative, not the measured position of the sun or moon.
+double _smooth(double a, double b, double x) {
+  final v = ((x-a)/(b-a)).clamp(0.0,1.0).toDouble();
+  return v*v*(3-2*v);
+}
+
+/// Local, looped texture displacement: mountains/sky/rocks remain fixed.
+/// Normalized source coordinates, not screen coordinates.
+Offset lakeMotionOffset(double x, double y, double t, {required bool windy}) {
+  final angle = t * 2 * math.pi;
+  final water = _smooth(.445,.49,y) * _smooth(.09,.30,x) *
+    (1 - _smooth(.80,.96,y) * (1-_smooth(.36,.60,x)));
+  final tree = (1-_smooth(.20,.42,x)) * (1-_smooth(.18,.31,y)) *
+    _smooth(0,.08,x) * _smooth(0,.06,y);
+  final edge = _smooth(0,.035,x)*(1-_smooth(.965,1,x)) *
+    _smooth(0,.035,y)*(1-_smooth(.965,1,y));
+  final amplitude = windy ? 1.65 : 1.0;
+  return Offset(
+    edge*amplitude*(water*.0045*math.sin(angle*2+y*65+x*12) +
+      tree*.008*math.sin(angle+x*8+y*6)),
+    edge*amplitude*(water*.0015*math.cos(angle*2+y*48+x*9) +
+      tree*.003*math.sin(angle+x*5+y*9)));
+}
+
 class DaylightLake extends StatefulWidget {
   const DaylightLake({super.key, required this.sky});
   final HomeSky sky;
-
   @override
   State<DaylightLake> createState() => _DaylightLakeState();
 }
 
-class _DaylightLakeState extends State<DaylightLake> with WidgetsBindingObserver {
-  bool _foreground = true;
+class _DaylightLakeState extends State<DaylightLake>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late final AnimationController _motion = AnimationController(vsync: this,
+    duration: const Duration(seconds: 9));
+  bool _foreground = true, _still = false;
+  ImageStream? _stream;
+  ImageInfo? _frame;
+  String? _asset;
+  late final ImageStreamListener _listener = ImageStreamListener(_onImage, onError: _onError);
 
   @override
   void initState() {
@@ -78,113 +85,139 @@ class _DaylightLakeState extends State<DaylightLake> with WidgetsBindingObserver
     _foreground = state == null || state == AppLifecycleState.resumed;
   }
 
+  void _resolve() {
+    final asset = lakeAssetForPhase(widget.sky.phase);
+    if (_asset == asset) return;
+    _asset = asset;
+    _stream?.removeListener(_listener);
+    _stream = AssetImage(asset).resolve(createLocalImageConfiguration(context));
+    _stream!.addListener(_listener);
+  }
+  void _onImage(ImageInfo info, bool synchronous) {
+    if (!mounted) { info.dispose(); return; }
+    final previous = _frame;
+    _frame = info;
+    // Keep the previous handle alive through this frame's old painter.
+    if (previous != null) WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
+    if (!synchronous) setState(() {});
+  }
+  void _onError(Object error, StackTrace? stack) {
+    debugPrint('Lake image unavailable: ${error.runtimeType}');
+  }
+  void _sync() {
+    if (!_foreground || _still) {
+      _motion.stop();
+      if (_still) _motion.value = 0;
+    } else if (!_motion.isAnimating) {
+      _motion.repeat();
+    }
+  }
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context) || !TickerMode.of(context);
+    _resolve();
+    _sync();
+  }
+  @override
+  void didUpdateWidget(covariant DaylightLake oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.sky.phase != widget.sky.phase) _resolve();
+  }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (mounted) setState(() => _foreground = state == AppLifecycleState.resumed);
+    if (!mounted) return;
+    setState(() => _foreground = state == AppLifecycleState.resumed);
+    _sync();
   }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _stream?.removeListener(_listener);
+    _frame?.dispose();
+    _motion.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final sky = widget.sky;
-    final reduced = MediaQuery.disableAnimationsOf(context) || !TickerMode.of(context) || !_foreground;
-    final lighting = lakeLighting(sky.phase, sky.weather);
-    final brightness = lighting.brightness;
-    final gradient = lighting.sky;
-    final shade = lighting.shade;
+    final reduced = _still || !_foreground;
     final night = sky.phase == HomeDayPhase.night;
-    final celestialOpacity = switch (sky.weather) {
-      WeatherAtmosphere.clear => 1.0,
-      WeatherAtmosphere.cloudy => night ? .42 : .5,
-      _ => 0.0,
+    final opacity = lakeCelestialOpacity(sky.weather);
+    final (x,y,fraction) = switch (sky.phase) {
+      HomeDayPhase.dawn => (.57,.26,.085), HomeDayPhase.day => (.70,.10,.10),
+      HomeDayPhase.dusk => (.49,.29,.085), HomeDayPhase.night => (.68,.14,.12),
     };
-    final (x, y, fraction) = switch (sky.phase) {
-      HomeDayPhase.dawn => (.60, .38, .11),
-      HomeDayPhase.day => (.63, .12, .13),
-      HomeDayPhase.dusk => (.30, .39, .12),
-      HomeDayPhase.night => (.60, .18, .12),
-    };
-    final sunColor = switch (sky.phase) {
-      HomeDayPhase.dawn => const Color(0xFFFFDBB4),
-      HomeDayPhase.dusk => const Color(0xFFFFB46F),
-      _ => const Color(0xFFFFF2C0),
-    };
+    final image = _frame?.image;
     return IgnorePointer(child: ExcludeSemantics(child: RepaintBoundary(
       child: Stack(fit: StackFit.expand, children: [
-        ShaderMask(
-          shaderCallback: gradient.createShader,
-          blendMode: BlendMode.screen,
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: brightness),
-            duration: reduced ? Duration.zero : const Duration(milliseconds: 1400),
-            child: Image.asset(reduced ? MoonriseBackdrop.stillAsset : MoonriseBackdrop.motionAsset,
-              key: ValueKey(reduced ? 'daylight-still' : 'daylight-motion'),
-              fit: BoxFit.fill, gaplessPlayback: true,
-              errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFF101832))),
-            builder: (_, value, child) => ColorFiltered(
-              colorFilter: ColorFilter.matrix(_lakeColorMatrix(value, lighting.saturation, lighting.sepia, lighting.hue,
-                lighting.redLift, lighting.greenLift, lighting.blueLift)),
-              child: child!,
-            ),
-          ),
-        ),
-        LayoutBuilder(builder: (_, size) {
+        const ColoredBox(color: Color(0xFF101832)),
+        if (image != null)
+          CustomPaint(key: ValueKey('living-lake-${sky.phase.name}'),
+            painter: _LakePainter(image, _motion, reduced, sky.windy))
+        else Image.asset(lakeAssetForPhase(sky.phase), fit: BoxFit.cover,
+          alignment: const Alignment(-.45,0), gaplessPlayback: true,
+          errorBuilder: (_,_,_) => Image.asset(MoonriseBackdrop.stillAsset, fit: BoxFit.cover)),
+        if (opacity > 0) LayoutBuilder(builder: (_, size) {
           final d = size.maxWidth * fraction;
-          return Stack(children: [
-            AnimatedPositioned(
-              duration: reduced ? Duration.zero : const Duration(seconds: 1),
-              left: size.maxWidth * x, top: size.maxHeight * y, width: d, height: d,
-              child: AnimatedOpacity(
-                duration: reduced ? Duration.zero : const Duration(seconds: 1),
-                opacity: celestialOpacity,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [
-                    BoxShadow(color: night ? const Color(0x80DACFFF) : const Color(0xB0FFF3A9),
-                      blurRadius: night ? 30 : 20),
-                    if (!night) const BoxShadow(color: Color(0x52FFD19A), blurRadius: 58, spreadRadius: 25),
-                  ]),
-                  child: night
-                    ? ClipOval(child: Image.asset(MoonriseBackdrop.moonAsset, fit: BoxFit.cover))
-                    : DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: sunColor)),
-                ),
-              ),
-            ),
-          ]);
+          return Stack(children: [Positioned(left: size.maxWidth*x, top: size.maxHeight*y,
+            width: d, height: d, child: Opacity(opacity: opacity,
+              child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [
+                BoxShadow(color: night ? const Color(0x72D9D3FF) : const Color(0x80FFE2AB), blurRadius: 22),
+              ]), child: night ? ClipOval(child: Image.asset(MoonriseBackdrop.moonAsset, fit: BoxFit.cover))
+                : const DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: Color(0xFFFFE6B1))))),
+          )]);
         }),
-        AnimatedContainer(duration: reduced ? Duration.zero : const Duration(milliseconds: 1200),
-          decoration: BoxDecoration(gradient: shade)),
+        DecoratedBox(decoration: BoxDecoration(gradient: lakeWeatherShade(sky.weather, sky.phase))),
       ]),
     )));
   }
 }
 
-/// CSS-style brightness, saturation, sepia and hue rotation as an RGB matrix.
-List<double> _lakeColorMatrix(double brightness, double saturation, double sepia, double hue,
-    double redLift, double greenLift, double blueLift) {
-  List<double> multiply(List<double> a, List<double> b) => List<double>.generate(9, (i) {
-    final row = i ~/ 3, col = i % 3;
-    return a[row * 3] * b[col] + a[row * 3 + 1] * b[col + 3] + a[row * 3 + 2] * b[col + 6];
-  });
-  final s = saturation, p = sepia;
-  final a = hue * math.pi / 180, c = math.cos(a), t = math.sin(a);
-  final sat = <double>[
-    .213 + .787*s, .715 - .715*s, .072 - .072*s,
-    .213 - .213*s, .715 + .285*s, .072 - .072*s,
-    .213 - .213*s, .715 - .715*s, .072 + .928*s,
-  ];
-  final sep = <double>[
-    1 - .607*p, .769*p, .189*p, .349*p, 1 - .314*p, .168*p, .272*p, .534*p, 1 - .869*p,
-  ];
-  final rotation = <double>[
-    .213+.787*c-.213*t, .715-.715*c-.715*t, .072-.072*c+.928*t,
-    .213-.213*c+.143*t, .715+.285*c+.140*t, .072-.072*c-.283*t,
-    .213-.213*c-.787*t, .715-.715*c+.715*t, .072+.928*c+.072*t,
-  ];
-  final m = multiply(rotation, multiply(sep, sat)).map((v) => v * brightness).toList();
-  return [m[0],m[1],m[2],0,redLift, m[3],m[4],m[5],0,greenLift, m[6],m[7],m[8],0,blueLift, 0,0,0,1,0];
+class _LakePainter extends CustomPainter {
+  _LakePainter(this.image,this.motion,this.still,this.windy) : super(repaint: motion);
+  final ui.Image image;
+  final Animation<double> motion;
+  final bool still, windy;
+  static const _cols = 24, _rows = 48;
+  static final _indices = Uint16List.fromList([
+    for (var y=0;y<_rows;y++)
+      for (var x=0;x<_cols;x++) ...[
+        y*(_cols+1)+x, y*(_cols+1)+x+1, (y+1)*(_cols+1)+x,
+        y*(_cols+1)+x+1, (y+1)*(_cols+1)+x+1, (y+1)*(_cols+1)+x,
+      ],
+  ]);
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final source = Size(image.width.toDouble(),image.height.toDouble());
+    final crop = const Alignment(-.45,0).inscribe(applyBoxFit(BoxFit.cover,source,size).source, Offset.zero & source);
+    final dest = Offset.zero & size;
+    if (still) {
+      canvas.drawImageRect(image,crop,dest,Paint()..filterQuality=FilterQuality.medium);
+      return;
+    }
+    final pos = Float32List((_cols+1)*(_rows+1)*2);
+    final uv = Float32List(pos.length);
+    var i=0;
+    for (var row=0;row<=_rows;row++) {
+      for (var col=0;col<=_cols;col++) {
+        final x = col/_cols, y = row/_rows;
+        final sx = (crop.left+x*crop.width)/source.width;
+        final sy = (crop.top+y*crop.height)/source.height;
+        final delta = lakeMotionOffset(sx,sy,motion.value,windy:windy);
+        pos[i]=x*size.width; uv[i++]=(sx+delta.dx).clamp(0.0,1.0).toDouble()*source.width;
+        pos[i]=y*size.height; uv[i++]=(sy+delta.dy).clamp(0.0,1.0).toDouble()*source.height;
+      }
+    }
+    final vertices=ui.Vertices.raw(ui.VertexMode.triangles,pos,textureCoordinates:uv,indices:_indices);
+    final shader=ui.ImageShader(image,TileMode.clamp,TileMode.clamp,Float64List.fromList([
+      1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1,
+    ]),filterQuality:FilterQuality.medium);
+    canvas.drawVertices(vertices,BlendMode.src,Paint()..shader=shader);
+    shader.dispose();
+  }
+  @override
+  bool shouldRepaint(covariant _LakePainter old) => old.image!=image || old.still!=still || old.windy!=windy || old.motion!=motion;
 }

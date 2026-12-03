@@ -193,7 +193,7 @@ class HomeEnvironmentStrip extends StatelessWidget {
       _ => weatherDetails,
     };
     return Padding(padding: const EdgeInsets.only(bottom: 12), child: Material(
-      color: palette.solid.withValues(alpha: .82),
+      color: palette.solid.withValues(alpha: .76),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20),
         side: BorderSide(color: palette.border)),
       clipBehavior: Clip.antiAlias,

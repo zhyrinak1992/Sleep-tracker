@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../theme/weather_glass_palette.dart';
+import 'daylight_lake.dart';
+import 'weather_atmosphere.dart';
 
-/// The approved moonlit scene is a decorative image; the text and button
+/// A phase-matched decorative landscape and moon; the text and button
 /// remain live Flutter controls and use the existing observation callback.
 class BedtimeOrb extends StatefulWidget {
   const BedtimeOrb({super.key, required this.onPressed});
@@ -86,7 +88,7 @@ class _BedtimeOrbState extends State<BedtimeOrb>
                   child: Stack(fit: StackFit.expand, children: [
                     DecoratedBox(decoration: BoxDecoration(
                       gradient: RadialGradient(center: Alignment.topCenter, radius: 1.15,
-                        colors: [palette.top.withValues(alpha: .55), palette.middle.withValues(alpha: .86), palette.bottom.withValues(alpha: .94)]),
+                        colors: [palette.top.withValues(alpha: .28), palette.middle.withValues(alpha: .70), palette.bottom.withValues(alpha: .86)]),
                     )),
                     Positioned(top: 0, left: 0, right: 0, height: diameter * 172 / 256,
                       child: ShaderMask(
@@ -96,14 +98,11 @@ class _BedtimeOrbState extends State<BedtimeOrb>
                           colors: [Color(0xDDFFFFFF), Color(0xDDFFFFFF), Color(0x00FFFFFF)],
                           stops: [0, .83, 1],
                         ).createShader(bounds),
-                        child: ColorFiltered(
-                          colorFilter: ColorFilter.mode(palette.top.withValues(alpha: .12), BlendMode.srcATop),
-                          child: Image.asset(BedtimeOrb.sceneAsset, fit: BoxFit.fill,
-                            excludeFromSemantics: true),
-                        ),
+                        child: Image.asset(lakeAssetForPhase(palette.phase), fit: BoxFit.cover,
+                          alignment: const Alignment(0, -.75), excludeFromSemantics: true),
                       ),
                     ),
-                    IgnorePointer(child: CustomPaint(painter: _OrbAtmosphere(_motion))),
+                    IgnorePointer(child: CustomPaint(painter: _OrbAtmosphere(_motion, palette.phase))),
                     Align(alignment: const Alignment(0, .77),
                       child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14),
                         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -127,15 +126,20 @@ class _BedtimeOrbState extends State<BedtimeOrb>
   );
 }
 
-/// Only soft light and small highlights move. The illustrated bed, cat,
-/// window and mountain silhouettes remain stable.
+/// The moon inside the button is a decorative sleep symbol, not a weather report.
 class _OrbAtmosphere extends CustomPainter {
-  _OrbAtmosphere(this.motion) : super(repaint: motion);
+  _OrbAtmosphere(this.motion, this.phase) : super(repaint: motion);
   final Animation<double> motion;
+  final HomeDayPhase phase;
   @override
   void paint(Canvas canvas, Size size) {
     final t = motion.value * 2 * math.pi;
     final moon = Offset(size.width * .705, size.height * .215);
+    final moonRadius = size.width * .074;
+    final disc = Path()..addOval(Rect.fromCircle(center: moon, radius: moonRadius));
+    final cut = Path()..addOval(Rect.fromCircle(center: moon.translate(moonRadius*.62,-moonRadius*.28), radius: moonRadius*.96));
+    canvas.drawPath(phase == HomeDayPhase.night ? disc : Path.combine(PathOperation.difference, disc, cut),
+      Paint()..color = const Color(0xFFFFE8C8));
     final radius = size.width * .14;
     canvas.drawCircle(moon, radius, Paint()..shader = RadialGradient(colors: [
       const Color(0xFFFFE6C7).withValues(alpha: .025 + .04 * (1 + math.sin(t)) / 2),
@@ -143,7 +147,7 @@ class _OrbAtmosphere extends CustomPainter {
     ]).createShader(Rect.fromCircle(center: moon, radius: radius)));
     const stars = [Offset(.56,.12), Offset(.64,.10), Offset(.81,.17),
       Offset(.59,.24), Offset(.87,.25), Offset(.77,.31), Offset(.51,.32)];
-    for (var i = 0; i < stars.length; i++) {
+    for (var i = 0; phase == HomeDayPhase.night && i < stars.length; i++) {
       final point = Offset(stars[i].dx * size.width, stars[i].dy * size.height);
       canvas.drawCircle(point, .55 + (i.isEven ? .3 : 0), Paint()
         ..color = Colors.white.withValues(alpha: .15 + .35 * (1 + math.sin(t + i * 1.7)) / 2));
@@ -152,9 +156,9 @@ class _OrbAtmosphere extends CustomPainter {
     final cloud = Offset(size.width * (.70 + .05 * math.sin(t)), size.height * .36);
     final bounds = Rect.fromCenter(center: cloud, width: size.width * .34, height: size.height * .07);
     canvas.drawOval(bounds, Paint()..shader = const RadialGradient(
-      colors: [Color(0x0FBEA9E8), Color(0x00BEA9E8)],
+      colors: [Color(0x0FFFE2C1), Color(0x00FFE2C1)],
     ).createShader(bounds));
   }
   @override
-  bool shouldRepaint(covariant _OrbAtmosphere oldDelegate) => oldDelegate.motion != motion;
+  bool shouldRepaint(covariant _OrbAtmosphere oldDelegate) => oldDelegate.motion != motion || oldDelegate.phase != phase;
 }

@@ -11,11 +11,26 @@ const nightObservationRouteName = '/night-observation';
 /// card styles, menus, modal dialogs and navigation remain as approved.
 ThemeData weatherPageTheme(ThemeData base) => base.copyWith(
   scaffoldBackgroundColor: Colors.transparent,
+  pageTransitionsTheme: PageTransitionsTheme(builders: {
+    for (final platform in TargetPlatform.values) platform: const WeatherCutTransition(),
+  }),
   appBarTheme: base.appBarTheme.copyWith(
     backgroundColor: Colors.transparent,
     surfaceTintColor: Colors.transparent,
   ),
 );
+
+/// Full-page routes must not overlap through transparent scaffolds.
+class WeatherCutTransition extends PageTransitionsBuilder {
+  const WeatherCutTransition();
+  @override
+  Duration get transitionDuration => Duration.zero;
+  @override
+  Duration get reverseTransitionDuration => Duration.zero;
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context,
+    Animation<double> animation, Animation<double> secondaryAnimation, Widget child) => child;
+}
 
 /// One navigator-level decorative layer for ordinary nested screens.
 class WeatherBackdropObserver extends NavigatorObserver {
