@@ -733,7 +733,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           children: [
                             const Text('НОЧНОЕ НАБЛЮДЕНИЕ',
                               style: TextStyle(fontSize: 11, letterSpacing: 1.5,
-                                color: AppTheme.muted, fontWeight: FontWeight.bold)),
+                                color: AppTheme.chromeMuted, fontWeight: FontWeight.bold)),
                             const SizedBox(height: 3),
                             Text(
                               !observing ? 'Аудио не активно' : paused ? 'Аудио на паузе' : 'Аудионаблюдение активно',
@@ -749,7 +749,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         observing
                           ? (paused ? 'Микрофон временно приостановлен.' : 'Сохраняются отдельные звуковые события. Тихие промежутки не записываются.')
                           : 'Проверь разрешение на микрофон. Ночная сессия остаётся активной.',
-                        style: const TextStyle(color: AppTheme.muted, height: 1.4, fontSize: 12),
+                        style: const TextStyle(color: AppTheme.chromeMuted, height: 1.4, fontSize: 12),
                       ),
                       if (observing || paused) ...[
                         const SizedBox(height: 14),

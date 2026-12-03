@@ -114,7 +114,7 @@ class _NotesScreenState extends State<NotesScreen> {
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Align(alignment: Alignment.centerLeft,
             child: Text(DateFormat('d MMMM yyyy', 'ru').format(session.startedAt),
-              style: const TextStyle(color: AppTheme.muted))),
+              style: const TextStyle(color: AppTheme.chromeMuted))),
           const SizedBox(height: 12),
           TextField(controller: controller, autofocus: true, minLines: 3, maxLines: 7,
             textCapitalization: TextCapitalization.sentences,
@@ -204,7 +204,7 @@ class _NotesScreenState extends State<NotesScreen> {
               Slider(min: 1, max: 5, divisions: 4, value: rating.toDouble(),
                 onChanged: (value) => setDialogState(() => rating = value.round())),
               const Text('1 — очень плохо · 5 — отлично',
-                style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+                style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
             ],
           ])),
           actions: [
@@ -298,7 +298,7 @@ class _NotesScreenState extends State<NotesScreen> {
                   const SizedBox(height: 5),
                   const Text(
                     'Приложение ищет повторяющиеся слова и фразы в заметках разных ночей. Категория появится только после твоего подтверждения; существующие заметки не изменяются.',
-                    style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4),
+                    style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12, height: 1.4),
                   ),
                   if (_tagDataLoading)
                     const Padding(
@@ -315,7 +315,7 @@ class _NotesScreenState extends State<NotesScreen> {
                         IconButton(
                           tooltip: 'Создать категорию',
                           onPressed: () => _acceptTagSuggestion(suggestion),
-                          icon: const Icon(Icons.add_circle_outline, color: AppTheme.teal),
+                          icon: const Icon(Icons.add_circle_outline, color: AppTheme.chromeAccent),
                         ),
                         IconButton(
                           tooltip: 'Не предлагать снова',
@@ -343,12 +343,12 @@ class _NotesScreenState extends State<NotesScreen> {
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(DateFormat('d MMMM yyyy', 'ru').format(session.startedAt)),
                       if (session.morningRating != null) Text('Самочувствие: ${session.morningRating}/5',
-                        style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+                        style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
                     ])),
                     IconButton(tooltip: 'Факторы и оценка', onPressed: () => _editNightMetadata(session),
                       icon: const Icon(Icons.tune)),
                     IconButton(tooltip: 'Добавить заметку', onPressed: () => _addNote(session),
-                      icon: const Icon(Icons.add_comment_outlined, color: AppTheme.teal)),
+                      icon: const Icon(Icons.add_comment_outlined, color: AppTheme.chromeAccent)),
                   ]),
                 )),
               ])),
@@ -360,13 +360,13 @@ class _NotesScreenState extends State<NotesScreen> {
               const SizedBox(height: 8),
               if (visibleNotes.isEmpty)
                 const SectionCard(child: Text('Заметок по выбранным условиям пока нет.',
-                  style: TextStyle(color: AppTheme.muted)))
+                  style: TextStyle(color: AppTheme.chromeMuted)))
               else ...visibleNotes.map((note) => Padding(
                 padding: const EdgeInsets.only(bottom: 9),
                 child: SectionCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     Expanded(child: Text(DateFormat('d MMMM yyyy', 'ru').format(note.sessionStartedAt),
-                      style: const TextStyle(color: AppTheme.teal, fontWeight: FontWeight.w700))),
+                      style: const TextStyle(color: AppTheme.chromeAccent, fontWeight: FontWeight.w700))),
                     IconButton(tooltip: 'Изменить', onPressed: () => _editNote(note), icon: const Icon(Icons.edit_outlined, size: 19)),
                     IconButton(tooltip: 'Удалить', onPressed: () => _deleteNote(note), icon: const Icon(Icons.delete_outline, size: 19)),
                   ]),

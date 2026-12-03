@@ -14,6 +14,12 @@ void main() {
       final clear = WeatherGlassPalette.forSky(HomeSky(phase: phase, weather: WeatherAtmosphere.clear));
       final cloud = WeatherGlassPalette.forSky(HomeSky(phase: phase, weather: WeatherAtmosphere.overcast));
       expect(cloud.top, isNot(clear.top));
+      final theme = cloud.applyTo(ThemeData.dark());
+      expect(theme.popupMenuTheme.color, cloud.solid);
+      expect(theme.dividerTheme.color, cloud.border.withValues(alpha: .22));
+      expect(theme.listTileTheme.iconColor, cloud.accent);
+      expect(theme.iconButtonTheme.style!.foregroundColor!.resolve({}), cloud.accent);
+      expect(theme.bottomSheetTheme.modalBackgroundColor, cloud.solid);
       if (phase != HomeDayPhase.night) {
         for (final c in cloud.gradient.colors) {
           final composite = Color.alphaBlend(c, Colors.white);

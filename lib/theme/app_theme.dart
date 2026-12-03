@@ -9,6 +9,11 @@ class AppTheme {
   static const muted = Color(0xFFB7B2D1);
   static const accentPink = Color(0xFFFFC6D9);
   static const border = Color(0xFFC5A5F2);
+  // Fixed warm fallback for constant decorative widgets. Data-series colors
+  // keep their original tokens; runtime chrome uses WeatherGlassPalette.
+  static const chromeAccent = Color(0xFFFFDDBF);
+  static const chromeMuted = Color(0xFFF6E5D9);
+  static const chromeSecondary = Color(0xFFFFD5BB);
 
   static ThemeData get dark {
     final scheme = const ColorScheme.dark(

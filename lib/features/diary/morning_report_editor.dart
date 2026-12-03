@@ -109,7 +109,7 @@ class _MorningReportEditorState extends State<_MorningReportEditor> {
             Expanded(child: Text('Утренний отчёт', style: Theme.of(context).textTheme.titleLarge)),
             IconButton(tooltip: 'Отмена', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
           ]),
-          const Text('Как прошло твоё утро?', style: TextStyle(color: AppTheme.muted)),
+          const Text('Как прошло твоё утро?', style: TextStyle(color: AppTheme.chromeMuted)),
           const SizedBox(height: 8),
           Flexible(child: ListView(shrinkWrap: true, children: [
             for (final q in morningQuestions) ...[
@@ -137,8 +137,8 @@ class _MorningReportEditorState extends State<_MorningReportEditor> {
                     ]),
                     const SizedBox(height: 6),
                     Row(children: [
-                      Expanded(child: Text(q.$3, style: const TextStyle(color: AppTheme.muted, fontSize: 11))),
-                      Expanded(child: Text(q.$4, textAlign: TextAlign.end, style: const TextStyle(color: AppTheme.muted, fontSize: 11))),
+                      Expanded(child: Text(q.$3, style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11))),
+                      Expanded(child: Text(q.$4, textAlign: TextAlign.end, style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11))),
                     ]),
                   ],
                 ))),
@@ -163,7 +163,7 @@ class _MorningReportEditorState extends State<_MorningReportEditor> {
                   })),
             ]),
             const Text('Сохранённые отметки можно выбирать снова. Они не проставляются автоматически.',
-              style: TextStyle(color: AppTheme.muted, fontSize: 11)),
+              style: TextStyle(color: AppTheme.chromeMuted, fontSize: 11)),
             const SizedBox(height: 14),
             TextField(key: const ValueKey('morning-dream'), controller: _dream, minLines: 2, maxLines: 5,
               decoration: const InputDecoration(labelText: 'Что снилось? (необязательно)')),
@@ -171,7 +171,7 @@ class _MorningReportEditorState extends State<_MorningReportEditor> {
             TextField(controller: _comment, minLines: 1, maxLines: 3,
               decoration: const InputDecoration(labelText: 'Комментарий (необязательно)')),
             const SizedBox(height: 8),
-            const Text('Можно оставить любой вопрос без ответа. Оценки субъективны.', style: TextStyle(color: AppTheme.muted, fontSize: 11)),
+            const Text('Можно оставить любой вопрос без ответа. Оценки субъективны.', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 11)),
           ])),
           const SizedBox(height: 12),
           FilledButton(onPressed: _hasContent ? _save : null,
@@ -206,11 +206,11 @@ class MorningRatingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [
     Expanded(child: Text(label)),
-    if (value == null) const Text('—', style: TextStyle(color: AppTheme.muted))
+    if (value == null) const Text('—', style: TextStyle(color: AppTheme.chromeMuted))
     else ...[
       for (var n = 1; n <= 5; n++) Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: Container(
         width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle,
-          color: n <= value! ? AppTheme.teal : const Color(0x556B7297)))),
+          color: n <= value! ? AppTheme.chromeAccent : const Color(0x55CDB49F)))),
       const SizedBox(width: 6), Text('$value/5'),
     ],
   ]));

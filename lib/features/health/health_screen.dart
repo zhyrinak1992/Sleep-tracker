@@ -231,7 +231,7 @@ class _HealthScreenState extends State<HealthScreen> {
                   const SizedBox(height: 8),
                   if (working.isEmpty)
                     const Text('Собственных отметок пока нет.',
-                      style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+                      style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
                   for (final tag in working)
                     ListTile(
                       dense: true,
@@ -476,7 +476,7 @@ class _HealthScreenState extends State<HealthScreen> {
           Row(children: [
             Expanded(child: Text(
               data == null ? 'Загрузка данных…' : 'Ночных записей в истории: ${data.sessions.length}',
-              style: const TextStyle(color: AppTheme.muted, fontSize: 12),
+              style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 12),
             )),
             IconButton(
               tooltip: 'Обновить',
@@ -521,7 +521,7 @@ class _HealthScreenState extends State<HealthScreen> {
                 Text('Пока нет физиологических измерений', style: TextStyle(fontWeight: FontWeight.w700)),
                 SizedBox(height: 8),
                 Text('Здесь появятся только реальные показатели, полученные из Apple Health. Отсутствующие значения не заменяются расчётными или условными данными.',
-                  style: TextStyle(color: AppTheme.muted, height: 1.45)),
+                  style: TextStyle(color: AppTheme.chromeMuted, height: 1.45)),
               ],
             ))
           else ...[
@@ -556,7 +556,7 @@ class _HealthScreenState extends State<HealthScreen> {
             ]),
             const SizedBox(height: 12),
             if (visible.isEmpty)
-              const SectionCard(child: Text('За выбранный период измерений нет. Отсутствие записей не означает нулевые значения.', style: TextStyle(color: AppTheme.muted)))
+              const SectionCard(child: Text('За выбранный период измерений нет. Отсутствие записей не означает нулевые значения.', style: TextStyle(color: AppTheme.chromeMuted)))
             else ...[
               _CoverageCard(samples: visible),
               const SizedBox(height: 12),
@@ -570,7 +570,7 @@ class _HealthScreenState extends State<HealthScreen> {
             ],
             const Text(
               'Показатели отражают данные, переданные источником. Они не являются медицинским заключением. Наличие пропусков зависит от устройства, разрешений и фактических измерений.',
-              style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.45),
+              style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12, height: 1.45),
             ),
           ],
         ],
@@ -688,7 +688,7 @@ class _HealthTagStatsCardState extends State<_HealthTagStatsCard> {
           children: [
             Text('Статистика отметок', style: TextStyle(fontWeight: FontWeight.w700)),
             SizedBox(height: 6),
-            Text('Добавляйте отметки в календаре — здесь появятся частота, динамика за 12 месяцев и список дат.', style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
+            Text('Добавляйте отметки в календаре — здесь появятся частота, динамика за 12 месяцев и список дат.', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12, height: 1.4)),
           ],
         ));
       }
@@ -861,7 +861,7 @@ class _HealthTagStatsCardState extends State<_HealthTagStatsCard> {
             _selectedHistoryPeriod.label + ' · ' + historyRange.description + ' · ' + selectedPeriodDates.length.toString() +
                 ' из ' + recordedDaysInSelectedPeriod.toString() + ' дней с записями' +
                 (percentage == null ? '' : ' · ' + _number(percentage) + '%'),
-            style: const TextStyle(color: AppTheme.muted, fontSize: 10),
+            style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 10),
           ),
           const SizedBox(height: 10),
           const Text('Динамика выбранного периода', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
@@ -881,8 +881,8 @@ class _HealthTagStatsCardState extends State<_HealthTagStatsCard> {
           }),
           if (historyBuckets.isNotEmpty)
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Text(historyBuckets.first.label, style: const TextStyle(color: AppTheme.muted, fontSize: 9)),
-              Text(historyBuckets.last.label, style: const TextStyle(color: AppTheme.muted, fontSize: 9)),
+              Text(historyBuckets.first.label, style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 9)),
+              Text(historyBuckets.last.label, style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 9)),
             ]),
           const SizedBox(height: 10),
           Row(children: [
@@ -896,7 +896,7 @@ class _HealthTagStatsCardState extends State<_HealthTagStatsCard> {
           const SizedBox(height: 4),
           Text(
             'Этот месяц: $currentMonthRecordedDays из ${now.day} прошедших дней с записями · прошлый: $previousMonthRecordedDays из $previousMonthDays дней',
-            style: const TextStyle(color: AppTheme.muted, fontSize: 10),
+            style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 10),
           ),
           const SizedBox(height: 6),
           for (final stat in monthlyTagStats)
@@ -911,7 +911,7 @@ class _HealthTagStatsCardState extends State<_HealthTagStatsCard> {
                         Text(stat.tag, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                         Text(
                           'Доля: ${stat.currentShare == null ? '—' : _number(stat.currentShare!)}% · ${stat.previousShare == null ? '—' : _number(stat.previousShare!)}%',
-                          style: const TextStyle(color: AppTheme.muted, fontSize: 9),
+                          style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 9),
                         ),
                       ],
                     ),
@@ -919,7 +919,7 @@ class _HealthTagStatsCardState extends State<_HealthTagStatsCard> {
                   SizedBox(width: 54, child: Text('${stat.currentCount}',
                     textAlign: TextAlign.end, style: const TextStyle(fontSize: 11))),
                   SizedBox(width: 54, child: Text('${stat.previousCount}',
-                    textAlign: TextAlign.end, style: const TextStyle(color: AppTheme.muted, fontSize: 11))),
+                    textAlign: TextAlign.end, style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11))),
                   SizedBox(width: 48, child: Text(
                     canCompareMonths
                         ? '${stat.difference > 0 ? '+' : ''}${stat.difference}'
@@ -969,28 +969,28 @@ class _HealthTagStatsCardState extends State<_HealthTagStatsCard> {
                     shape: BoxShape.circle,
                   )),
                   const SizedBox(width: 4),
-                  Text(tags[i], style: const TextStyle(color: AppTheme.muted, fontSize: 10)),
+                  Text(tags[i], style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 10)),
                 ]),
             ],
           ),
           const SizedBox(height: 4),
           const Text('Нажмите на месяц, чтобы увидеть все отметки и даты.',
-            style: TextStyle(color: AppTheme.muted, fontSize: 10)),
+            style: TextStyle(color: AppTheme.chromeMuted, fontSize: 10)),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text(_monthLabel(DateTime(now.year, now.month - 11)), style: const TextStyle(color: AppTheme.muted, fontSize: 10)),
-            Text(_monthLabel(now), style: const TextStyle(color: AppTheme.muted, fontSize: 10)),
+            Text(_monthLabel(DateTime(now.year, now.month - 11)), style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 10)),
+            Text(_monthLabel(now), style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 10)),
           ]),
           const Divider(height: 20),
           const Text('Связь с ночными записями', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
           const SizedBox(height: 6),
           if (taggedSessions.isEmpty)
-            const Text('Пока нет завершённых ночей, дата окончания которых совпадает с днями этой отметки.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.35))
+            const Text('Пока нет завершённых ночей, дата окончания которых совпадает с днями этой отметки.', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 11, height: 1.35))
           else ...[
             Text('С отметкой: ${taggedSessions.length} ночей · длительность записи ${averageDuration(taggedSessions) == null ? '—' : _number(averageDuration(taggedSessions)!)} ч · оценка ${averageRating(taggedSessions) == null ? '—' : _number(averageRating(taggedSessions)!)} / 5 (n=$taggedRatingCount)', style: const TextStyle(fontSize: 11, height: 1.4)),
-            Text('Без отметки: ${otherSessions.length} ночей · длительность записи ${averageDuration(otherSessions) == null ? '—' : _number(averageDuration(otherSessions)!)} ч · оценка ${averageRating(otherSessions) == null ? '—' : _number(averageRating(otherSessions)!)} / 5 (n=$otherRatingCount)', style: const TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.4)),
+            Text('Без отметки: ${otherSessions.length} ночей · длительность записи ${averageDuration(otherSessions) == null ? '—' : _number(averageDuration(otherSessions)!)} ч · оценка ${averageRating(otherSessions) == null ? '—' : _number(averageRating(otherSessions)!)} / 5 (n=$otherRatingCount)', style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11, height: 1.4)),
             if (!hasEnoughDurationSamples || !hasEnoughRatingSamples)
-              const Text('Недостаточно данных для устойчивого сопоставления: нужно минимум 4 ночи для длительности и 4 валидные оценки в каждой группе. Средние выше приведены только описательно.', style: TextStyle(color: AppTheme.muted, fontSize: 10, height: 1.35)),
-            const Text('Сопоставление описательное, не доказывает влияние отметки на сон. День сопоставляется с ночью по дате её окончания.', style: TextStyle(color: AppTheme.muted, fontSize: 10, height: 1.35)),
+              const Text('Недостаточно данных для устойчивого сопоставления: нужно минимум 4 ночи для длительности и 4 валидные оценки в каждой группе. Средние выше приведены только описательно.', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 10, height: 1.35)),
+            const Text('Сопоставление описательное, не доказывает влияние отметки на сон. День сопоставляется с ночью по дате её окончания.', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 10, height: 1.35)),
           ],
           const Divider(height: 20),
           _HealthTagMetricHistoryChart(
@@ -1017,7 +1017,7 @@ class _HealthTagStatsCardState extends State<_HealthTagStatsCard> {
           const Divider(height: 22),
           const Text('Совместный обзор отметок', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
           const SizedBox(height: 4),
-          const Text('Выберите несколько отметок и задайте правило совпадения дат.', style: TextStyle(color: AppTheme.muted, fontSize: 11)),
+          const Text('Выберите несколько отметок и задайте правило совпадения дат.', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 11)),
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 4, children: [
             for (final tag in tags)
@@ -1045,7 +1045,7 @@ class _HealthTagStatsCardState extends State<_HealthTagStatsCard> {
             ),
             for (final tag in overviewTags)
               Text('$tag: ${matchedEntries.where((entry) => entry.value.tags.contains(tag)).length}',
-                style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+                style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11)),
             const SizedBox(height: 8),
             _HealthTagOverviewCalendar(
               month: _overviewMonth,
@@ -1064,7 +1064,7 @@ class _HealthTagStatsCardState extends State<_HealthTagStatsCard> {
             ),
             const SizedBox(height: 6),
             SizedBox(height: 120, child: matchedEntries.isEmpty
-              ? const Center(child: Text('Совпадений нет', style: TextStyle(color: AppTheme.muted, fontSize: 11)))
+              ? const Center(child: Text('Совпадений нет', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 11)))
               : ListView.builder(
                   itemCount: matchedEntries.length,
                   itemBuilder: (context, index) {
@@ -1171,7 +1171,7 @@ class _HealthTagPeriodComparisonCardState
                   SizedBox(height: 6),
                   Text(
                     'Добавьте отметки в календаре здоровья, чтобы сравнивать их частоту между периодами.',
-                    style: TextStyle(color: AppTheme.muted, fontSize: 12),
+                    style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12),
                   ),
                 ],
               ),
@@ -1278,7 +1278,7 @@ class _HealthTagPeriodComparisonCardState
                 const SizedBox(height: 4),
                 const Text(
                   'В знаменатель входят только дни с сохранёнными дневными записями. Сравнение описывает частоту отметки и не доказывает её влияние на сон.',
-                  style: TextStyle(color: AppTheme.muted, fontSize: 10, height: 1.4),
+                  style: TextStyle(color: AppTheme.chromeMuted, fontSize: 10, height: 1.4),
                 ),
               ],
             ),
@@ -1330,7 +1330,7 @@ class _HealthTagOverviewCalendar extends StatelessWidget {
         Row(children: [
           for (final day in weekdays)
             Expanded(child: Center(child: Text(day,
-              style: const TextStyle(color: AppTheme.muted, fontSize: 9)))),
+              style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 9)))),
         ]),
         const SizedBox(height: 4),
         GridView.builder(
@@ -1351,9 +1351,9 @@ class _HealthTagOverviewCalendar extends StatelessWidget {
               onTap: matched ? () => onSelectDay(day) : null,
               child: Container(
                 decoration: BoxDecoration(
-                  color: matched ? AppTheme.teal.withValues(alpha: 0.22) : null,
+                  color: matched ? AppTheme.chromeAccent.withValues(alpha: 0.22) : null,
                   borderRadius: BorderRadius.circular(8),
-                  border: matched ? Border.all(color: AppTheme.teal) : null,
+                  border: matched ? Border.all(color: AppTheme.chromeAccent) : null,
                 ),
                 alignment: Alignment.center,
                 child: Text(
@@ -1361,7 +1361,7 @@ class _HealthTagOverviewCalendar extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     color: !inMonth ? AppTheme.muted.withValues(alpha: 0.35)
-                        : matched ? AppTheme.teal : AppTheme.muted,
+                        : matched ? AppTheme.chromeAccent : AppTheme.chromeMuted,
                     fontWeight: matched ? FontWeight.w800 : FontWeight.w400,
                   ),
                 ),
@@ -1398,7 +1398,7 @@ class _HealthDayTagDetailScreen extends StatelessWidget {
         children: [
           const Text(
             'Подробная история выбранной отметки. Период, частота использования и сравнение ночных показателей можно менять независимо от общего календаря.',
-            style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4),
+            style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12, height: 1.4),
           ),
           const SizedBox(height: 12),
           _HealthTagStatsCard(
@@ -1489,7 +1489,7 @@ class _HealthTagMetricHistoryChartState
         const SizedBox(height: 4),
         const Text(
           'Каждая точка — отдельная завершённая ночь с этой отметкой. Пропущенные измерения не заменяются нулями.',
-          style: TextStyle(color: AppTheme.muted, fontSize: 10, height: 1.35),
+          style: TextStyle(color: AppTheme.chromeMuted, fontSize: 10, height: 1.35),
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<HealthDayTagNightMetric>(
@@ -1513,7 +1513,7 @@ class _HealthTagMetricHistoryChartState
             }
             if (snapshot.hasError) {
               return const Text('Не удалось загрузить этапы сна для графика.',
-                style: TextStyle(color: AppTheme.muted, fontSize: 11));
+                style: TextStyle(color: AppTheme.chromeMuted, fontSize: 11));
             }
             final tagsByDay = <DateTime, List<String>>{
               for (final entry in widget.entries.entries)
@@ -1538,7 +1538,7 @@ class _HealthTagMetricHistoryChartState
                 children: [
                   const Text(
                     'В выбранном периоде нет завершённых ночей с этой отметкой.',
-                    style: TextStyle(color: AppTheme.muted, fontSize: 11),
+                    style: TextStyle(color: AppTheme.chromeMuted, fontSize: 11),
                   ),
                   const SizedBox(height: 12),
                   _periodComparisonCard(tagsByDay),
@@ -1551,7 +1551,7 @@ class _HealthTagMetricHistoryChartState
                 children: [
                   Text(
                     'Ночей с отметкой: ${points.length}. Для показателя «${_metric.label}» пока нет подтверждённых измерений.',
-                    style: const TextStyle(color: AppTheme.muted, fontSize: 11),
+                    style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11),
                   ),
                   const SizedBox(height: 12),
                   _periodComparisonCard(tagsByDay),
@@ -1568,7 +1568,7 @@ class _HealthTagMetricHistoryChartState
               children: [
                 Text(
                   '$available из ${points.length} ночей · ${_number(minimum)}–${_number(maximum)} ${_metric.unit}',
-                  style: const TextStyle(color: AppTheme.muted, fontSize: 10),
+                  style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 10),
                 ),
                 const SizedBox(height: 5),
                 SingleChildScrollView(
@@ -1585,9 +1585,9 @@ class _HealthTagMetricHistoryChartState
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(_date(points.first.date),
-                      style: const TextStyle(color: AppTheme.muted, fontSize: 9)),
+                      style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 9)),
                     Text(_date(points.last.date),
-                      style: const TextStyle(color: AppTheme.muted, fontSize: 9)),
+                      style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 9)),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -1798,7 +1798,7 @@ class _HealthDayCalendarCardState extends State<_HealthDayCalendarCard> {
     children: [
       const Text('Календарь здоровья', style: TextStyle(fontWeight: FontWeight.w700)),
       const SizedBox(height: 4),
-      const Text('Дни с отметками и комментариями выделены в календаре.', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+      const Text('Дни с отметками и комментариями выделены в календаре.', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
       FutureBuilder<Map<DateTime, _HealthDayEntry>>(
         future: widget.entriesFuture,
         builder: (context, snapshot) {
@@ -1814,7 +1814,7 @@ class _HealthDayCalendarCardState extends State<_HealthDayCalendarCard> {
               Expanded(child: Center(child: Text(_monthTitle(_visibleMonth), style: const TextStyle(fontWeight: FontWeight.w700)))),
               IconButton(tooltip: 'Следующий месяц', onPressed: () => _changeMonth(1), icon: const Icon(Icons.chevron_right_rounded)),
             ]),
-            Row(children: [for (final day in weekdays) Expanded(child: Center(child: Text(day, style: const TextStyle(color: AppTheme.muted, fontSize: 10))))]),
+            Row(children: [for (final day in weekdays) Expanded(child: Center(child: Text(day, style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 10))))]),
             const SizedBox(height: 6),
             for (var row = 0; row < cellCount ~/ 7; row++)
               Row(children: [
@@ -1839,7 +1839,7 @@ class _HealthDayCalendarCardState extends State<_HealthDayCalendarCard> {
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (entry.tags.isNotEmpty) Wrap(spacing: 6, runSpacing: 4, children: [for (final tag in entry.tags) Chip(label: Text(tag))]),
             if (entry.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(entry.note, style: const TextStyle(height: 1.4))),
-            if (entry.tags.isEmpty && entry.note.isEmpty) const Text('Для этого дня пока нет отметок и комментариев.', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+            if (entry.tags.isEmpty && entry.note.isEmpty) const Text('Для этого дня пока нет отметок и комментариев.', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
           ]);
         },
       ),
@@ -1868,9 +1868,9 @@ class _HealthDayCalendarCardState extends State<_HealthDayCalendarCard> {
           height: 42,
           margin: const EdgeInsets.symmetric(horizontal: 1),
           decoration: BoxDecoration(
-            color: isSelected ? AppTheme.teal.withValues(alpha: 0.22) : null,
+            color: isSelected ? AppTheme.chromeAccent.withValues(alpha: 0.22) : null,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: isSelected ? AppTheme.teal : selectedToday ? AppTheme.teal.withValues(alpha: 0.55) : Colors.transparent),
+            border: Border.all(color: isSelected ? AppTheme.chromeAccent : selectedToday ? AppTheme.chromeAccent.withValues(alpha: 0.55) : Colors.transparent),
           ),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Text('${day.day}', style: TextStyle(fontSize: 12, color: inMonth ? null : AppTheme.muted.withValues(alpha: 0.45), fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500)),
@@ -1905,22 +1905,22 @@ class _ComparisonCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final common = current.keys.where((key) => previous.containsKey(key)).toList();
     if (common.isEmpty) {
-      return const SectionCard(child: Text('Для выбранных периодов пока недостаточно общих физиологических показателей для сравнения.', style: TextStyle(color: AppTheme.muted)));
+      return const SectionCard(child: Text('Для выбранных периодов пока недостаточно общих физиологических показателей для сравнения.', style: TextStyle(color: AppTheme.chromeMuted)));
     }
     return SectionCard(child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text('Сравнение периодов', style: TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
-        Text('Выбранный: ${_date(currentStart)} — ${_date(currentEnd)}', style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
-        Text('Сравнение: ${_date(previousStart)} — ${_date(previousEnd)}', style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+        Text('Выбранный: ${_date(currentStart)} — ${_date(currentEnd)}', style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11)),
+        Text('Сравнение: ${_date(previousStart)} — ${_date(previousEnd)}', style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11)),
         const SizedBox(height: 10),
         for (final key in common) ...[
           _ComparisonRow(type: key, current: current[key]!, previous: previous[key]!),
           if (key != common.last) const Divider(height: 18),
         ],
         const SizedBox(height: 6),
-        const Text('Сравниваются средние значения доступных измерений. Разница сама по себе не является медицинской оценкой.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.35)),
+        const Text('Сравниваются средние значения доступных измерений. Разница сама по себе не является медицинской оценкой.', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 11, height: 1.35)),
       ],
     ));
   }
@@ -1947,8 +1947,8 @@ class _ComparisonRow extends StatelessWidget {
       Text(type, style: const TextStyle(fontWeight: FontWeight.w600)),
       const SizedBox(height: 4),
       Text('Выбранный период: ${_number(currentAverage)} $unit · период сравнения: ${_number(previousAverage)} $unit', style: const TextStyle(fontSize: 12)),
-      Text('Изменение: $deltaText$percentText', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
-      Text('${current.length} / ${previous.length} измерений', style: const TextStyle(color: AppTheme.muted, fontSize: 10)),
+      Text('Изменение: $deltaText$percentText', style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
+      Text('${current.length} / ${previous.length} измерений', style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 10)),
     ]);
   }
 }
@@ -1985,7 +1985,7 @@ class _CoverageCard extends StatelessWidget {
         const SizedBox(height: 10),
         Text('$total измерений · ${samples.length} типа показателей'),
         const SizedBox(height: 4),
-        Text('${_date(first)} — ${_date(last)}', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+        Text('${_date(first)} — ${_date(last)}', style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
       ],
     ));
   }
@@ -2023,9 +2023,9 @@ class _MetricCard extends StatelessWidget {
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${_number(latest.value)} $unit', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-            const Text('Последнее измерение', style: TextStyle(color: AppTheme.muted, fontSize: 11)),
+            const Text('Последнее измерение', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 11)),
           ])),
-          Text('${samples.length} точек', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+          Text('${samples.length} точек', style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
         ]),
         const SizedBox(height: 10),
         SizedBox(height: 54, width: double.infinity, child: CustomPaint(
@@ -2039,7 +2039,7 @@ class _MetricCard extends StatelessWidget {
         ]),
         const SizedBox(height: 8),
         Text('Последнее: ${_date(latest.measuredAt)} · ${latest.source}',
-          style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+          style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11)),
         Align(alignment: Alignment.centerRight, child: TextButton.icon(
           onPressed: () => _showHistory(context),
           icon: const Icon(Icons.history_rounded, size: 17),
@@ -2087,11 +2087,11 @@ class _MetricCard extends StatelessWidget {
                         children: [
                           Text(_number(sample.value) + ' ' + sample.unit, style: const TextStyle(fontWeight: FontWeight.w700)),
                           const SizedBox(height: 2),
-                          Text(_date(sample.measuredAt) + ' · ' + nightLabel, style: const TextStyle(fontSize: 12, color: AppTheme.muted)),
-                          Text(sample.source, style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
+                          Text(_date(sample.measuredAt) + ' · ' + nightLabel, style: const TextStyle(fontSize: 12, color: AppTheme.chromeMuted)),
+                          Text(sample.source, style: const TextStyle(fontSize: 11, color: AppTheme.chromeMuted)),
                         ],
                       )),
-                      if (canOpenNight) const Icon(Icons.chevron_right_rounded, size: 20, color: AppTheme.muted),
+                      if (canOpenNight) const Icon(Icons.chevron_right_rounded, size: 20, color: AppTheme.chromeMuted),
                     ],
                   ),
                 ),
@@ -2112,7 +2112,7 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(label, style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+      Text(label, style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11)),
       const SizedBox(height: 3),
       Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
     ],

@@ -84,7 +84,7 @@ class _AudioEventAnalysisCardState extends State<AudioEventAnalysisCard> {
           children: [
             Text('Звуковые события', style: TextStyle(fontWeight: FontWeight.w700)),
             SizedBox(height: 6),
-            Text('В выбранном и предыдущем периодах зарегистрированных событий нет. Это не означает, что наблюдение не велось.', style: TextStyle(color: AppTheme.muted, height: 1.4)),
+            Text('В выбранном и предыдущем периодах зарегистрированных событий нет. Это не означает, что наблюдение не велось.', style: TextStyle(color: AppTheme.chromeMuted, height: 1.4)),
           ],
         ));
       }
@@ -99,7 +99,7 @@ class _AudioEventAnalysisCardState extends State<AudioEventAnalysisCard> {
         children: [
           const Text('Звуковые события', style: TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          const Text('Зарегистрированные звуковые события по ночам выбранного периода', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+          const Text('Зарегистрированные звуковые события по ночам выбранного периода', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(child: _Stat(label: 'Событий', value: '${current.eventCount}', previous: previous.eventCount)),
@@ -109,7 +109,7 @@ class _AudioEventAnalysisCardState extends State<AudioEventAnalysisCard> {
           const SizedBox(height: 10),
           Row(children: [
             Expanded(child: Text('Фрагменты: ${_duration(current.savedDurationMs)}', style: const TextStyle(fontWeight: FontWeight.w600))),
-            Text('Пред.: ${_duration(previous.savedDurationMs)}', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+            Text('Пред.: ${_duration(previous.savedDurationMs)}', style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
           ]),
           const SizedBox(height: 8),
           for (final category in categories)
@@ -120,14 +120,14 @@ class _AudioEventAnalysisCardState extends State<AudioEventAnalysisCard> {
               subtitle: Text(
                 'Сейчас: ${current.categoryCounts[category] ?? 0} · ${_duration(current.categoryDurationMs[category] ?? 0)}'
                 '   Пред.: ${previous.categoryCounts[category] ?? 0} · ${_duration(previous.categoryDurationMs[category] ?? 0)}',
-                style: const TextStyle(color: AppTheme.muted, fontSize: 11),
+                style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11),
               ),
               children: [
                 if ((current.categoryEvents[category] ?? const []).isEmpty)
                   const ListTile(
                     dense: true,
                     title: Text('В выбранном периоде событий этой категории нет.',
-                      style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+                      style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
                   )
                 else
                   ...(current.categoryEvents[category] ?? const []).map((event) {
@@ -153,13 +153,13 @@ class _AudioEventAnalysisCardState extends State<AudioEventAnalysisCard> {
                         style: const TextStyle(fontSize: 12),
                       ),
                       subtitle: Text(details.join(' · '),
-                        style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+                        style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11)),
                     );
                   }),
               ],
             ),
           const SizedBox(height: 8),
-          const Text('Длительность рассчитывается по метаданным зарегистрированных коротких сегментов, а не по общему времени работы микрофона. Сами аудиофайлы хранятся 7 дней; статистика событий остаётся в истории. Категории берутся из фактических меток классификатора.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.4)),
+          const Text('Длительность рассчитывается по метаданным зарегистрированных коротких сегментов, а не по общему времени работы микрофона. Сами аудиофайлы хранятся 7 дней; статистика событий остаётся в истории. Категории берутся из фактических меток классификатора.', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 11, height: 1.4)),
         ],
       ));
     },
@@ -176,12 +176,12 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(label, style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+      Text(label, style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
       const SizedBox(height: 3),
       Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
         Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
         const SizedBox(width: 6),
-        Flexible(child: Text('пред. $previous', style: const TextStyle(color: AppTheme.muted, fontSize: 11))),
+        Flexible(child: Text('пред. $previous', style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11))),
       ]),
     ],
   );

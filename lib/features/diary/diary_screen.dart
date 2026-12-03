@@ -145,7 +145,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
         ]),
         const SizedBox(height: 8),
         Row(children: weekdays.map((day) => Expanded(child: Center(child: Text(day,
-          style: const TextStyle(color: AppTheme.muted, fontSize: 11, fontWeight: FontWeight.w600))))).toList()),
+          style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11, fontWeight: FontWeight.w600))))).toList()),
         const SizedBox(height: 8),
         ...List.generate(cells ~/ 7, (week) => Padding(
           padding: const EdgeInsets.only(bottom: 5),
@@ -176,13 +176,13 @@ class _DiaryScreenState extends State<DiaryScreen> {
                 child: Container(
                   height: 48,
                   decoration: BoxDecoration(
-                    color: selected ? AppTheme.teal.withValues(alpha: 0.16) : Colors.transparent,
+                    color: selected ? AppTheme.chromeAccent.withValues(alpha: 0.16) : Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: selected ? AppTheme.teal : Colors.transparent),
+                    border: Border.all(color: selected ? AppTheme.chromeAccent : Colors.transparent),
                   ),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Text('$dayNumber', style: TextStyle(
-                      color: selected ? AppTheme.teal : Colors.white,
+                      color: selected ? AppTheme.chromeAccent : Colors.white,
                       fontWeight: selected || hasSession ? FontWeight.bold : FontWeight.normal,
                     )),
                     const SizedBox(height: 2),
@@ -225,7 +225,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
         ]),
         const SizedBox(height: 6),
         const Text('Круги — оценка качества сна. Цветные квадраты под ними — личные утренние отметки; все названия доступны при выборе даты.',
-          textAlign: TextAlign.center, style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.35)),
+          textAlign: TextAlign.center, style: TextStyle(color: AppTheme.chromeMuted, fontSize: 11, height: 1.35)),
       ],
     ));
   }
@@ -238,7 +238,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
         style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 10),
       if (daySessions.isEmpty)
-        const SectionCard(child: Text('На эту дату записей нет.', style: TextStyle(color: AppTheme.muted)))
+        const SectionCard(child: Text('На эту дату записей нет.', style: TextStyle(color: AppTheme.chromeMuted)))
       else
         ...daySessions.map((session) => Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -253,7 +253,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                   onChanged: (_) => _toggleSessionSelection(session),
                 ),
                 Expanded(child: Text(session.isOpen ? 'Сессия продолжается' : 'Ночная сессия',
-                  style: const TextStyle(color: AppTheme.muted))),
+                  style: const TextStyle(color: AppTheme.chromeMuted))),
                 if (!_selectionMode) IconButton(
                   tooltip: 'Изменить запись',
                   onPressed: () async {
@@ -262,22 +262,22 @@ class _DiaryScreenState extends State<DiaryScreen> {
                     ));
                     if (saved == true) await _reload();
                   },
-                  icon: const Icon(Icons.edit_outlined, color: AppTheme.teal),
+                  icon: const Icon(Icons.edit_outlined, color: AppTheme.chromeAccent),
                 ),
-                if (!_selectionMode) const Icon(Icons.chevron_right, color: AppTheme.muted),
+                if (!_selectionMode) const Icon(Icons.chevron_right, color: AppTheme.chromeMuted),
               ]),
               const SizedBox(height: 7),
               Text(_duration(session.duration), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
               Text('Начало ${DateFormat('HH:mm').format(session.startedAt)}'
                 '${session.endedAt == null ? '' : ' · Конец ${DateFormat('HH:mm').format(session.endedAt!)}'}',
-                style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+                style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
               const SizedBox(height: 5),
               Row(children: [
-                const Icon(Icons.storage_outlined, size: 13, color: AppTheme.muted),
+                const Icon(Icons.storage_outlined, size: 13, color: AppTheme.chromeMuted),
                 const SizedBox(width: 5),
                 Expanded(child: Text('Источник: ${_sourceLabel(session)}',
-                  style: const TextStyle(color: AppTheme.muted, fontSize: 11))),
+                  style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11))),
               ]),
               if (session.morningRating != null) ...[
                 const SizedBox(height: 8),
@@ -291,7 +291,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
               if (session.note?.isNotEmpty ?? false) ...[
                 const SizedBox(height: 8),
                 Text(session.note!, maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppTheme.muted)),
+                  style: const TextStyle(color: AppTheme.chromeMuted)),
               ],
             ])),
           ),
@@ -396,7 +396,7 @@ class _LegendDot extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
     Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
     const SizedBox(width: 5),
-    Text(label, style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+    Text(label, style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11)),
   ]);
 }
 

@@ -8,7 +8,7 @@ import '../../data/audio_file_path.dart';
 import '../../data/notification_service.dart';
 import '../../data/sleep_database.dart';
 import '../../data/sound_classification_service.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/weather_glass_palette.dart';
 import '../../widgets/section_card.dart';
 
 const _categories = <String, (String, IconData)>{
@@ -229,6 +229,7 @@ class _SleepNightAudioCardState extends State<SleepNightAudioCard> with WidgetsB
         TextButton(onPressed: () => setState(() => _events = _load()), child: const Text('Повторить')),
       ]));
       if (!snapshot.hasData) return const SectionCard(child: LinearProgressIndicator());
+      final palette = WeatherGlassPalette.of(context);
       final events = snapshot.data!;
       final totalMs = events.fold<int>(0, (sum, e) => sum + ((e['duration_ms'] as num?)?.toInt() ?? 0));
       final snores = events.where((e) => e['category'] == 'snore').length;
@@ -241,11 +242,11 @@ class _SleepNightAudioCardState extends State<SleepNightAudioCard> with WidgetsB
           _stat(totalMs == 0 ? '—' : formatAudioDuration(totalMs), 'Записи'),
         ]),
         if (_classifying) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: LinearProgressIndicator()),
-        if (_recording) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Прослушивание доступно после завершения аудионаблюдения.', style: TextStyle(color: AppTheme.muted, fontSize: 12))),
+        if (_recording) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text('Прослушивание доступно после завершения аудионаблюдения.', style: TextStyle(color: palette.muted, fontSize: 12))),
         const SizedBox(height: 8),
-        if (events.isEmpty) const Text('Сохранённых звуковых событий нет.', style: TextStyle(color: AppTheme.muted))
+        if (events.isEmpty) Text('Сохранённых звуковых событий нет.', style: TextStyle(color: palette.muted))
         else for (final event in events) ...[
-          const Divider(),
+          Divider(color: palette.border.withValues(alpha: .22)),
           _eventRow(event),
         ],
         if (_current != null) TextButton.icon(onPressed: _busy ? null : _stop, icon: const Icon(Icons.stop_circle_outlined), label: const Text('Остановить запись')),
@@ -254,17 +255,18 @@ class _SleepNightAudioCardState extends State<SleepNightAudioCard> with WidgetsB
             _attempted.clear();
             unawaited(_retryUnknown(events));
           }, child: const Text('Повторить распознавание')),
-        const Text('Аудиофайлы хранятся 7 дней. История событий сохраняется.', style: TextStyle(color: AppTheme.muted, fontSize: 11)),
+        Text('Аудиофайлы хранятся 7 дней. История событий сохраняется.', style: TextStyle(color: palette.muted, fontSize: 11)),
       ]));
     },
   );
 
   Widget _stat(String value, String label) => Expanded(child: Column(children: [
     Text(value, style: Theme.of(context).textTheme.titleLarge),
-    Text(label, style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+    Text(label, style: TextStyle(color: WeatherGlassPalette.of(context).muted, fontSize: 11)),
   ]));
 
   Widget _eventRow(Map<String, Object?> event) {
+    final palette = WeatherGlassPalette.of(context);
     final category = _categories[event['category']] ?? _categories['unknown']!;
     final captured = DateTime.tryParse(event['captured_at'] as String? ?? '')?.toLocal();
     final expiry = DateTime.tryParse(event['expires_at'] as String? ?? '');
@@ -281,16 +283,19 @@ class _SleepNightAudioCardState extends State<SleepNightAudioCard> with WidgetsB
       : 'Нет результата анализа';
     return Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       SizedBox(width: 43, child: Text(captured == null ? '—' : DateFormat('HH:mm').format(captured), style: const TextStyle(fontSize: 12))),
-      Icon(category.$2, color: AppTheme.teal, size: 23),
+      Icon(category.$2, color: palette.accent, size: 23),
       const SizedBox(width: 7),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(category.$1, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-        Text('${widget.sessionId == null && captured != null ? '${DateFormat('dd.MM').format(captured)} · ' : ''}$duration · $state', style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+        Text('${widget.sessionId == null && captured != null ? '${DateFormat('dd.MM').format(captured)} · ' : ''}$duration · $state', style: TextStyle(color: palette.muted, fontSize: 11)),
       ])),
       IconButton(tooltip: !available ? 'Аудиофайл недоступен' : playing ? 'Пауза' : 'Воспроизвести',
         onPressed: !available || _recording || _busy ? null : () => _play(event),
-        icon: Icon(playing ? Icons.pause_circle_outline : Icons.play_circle_outline, color: available ? AppTheme.teal : AppTheme.muted, size: 30)),
-      PopupMenuButton<String>(tooltip: 'Изменить категорию или удалить', onSelected: (value) => _edit(event, value),
+        color: palette.accent, disabledColor: palette.muted.withValues(alpha: .42),
+        icon: Icon(playing ? Icons.pause_circle_outline : Icons.play_circle_outline, size: 30)),
+      PopupMenuButton<String>(color: palette.solid, iconColor: palette.accent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: palette.border)),
+        tooltip: 'Изменить категорию или удалить', onSelected: (value) => _edit(event, value),
         itemBuilder: (_) => [
           for (final entry in _categories.entries) PopupMenuItem(value: entry.key, child: Text(entry.value.$1)),
           const PopupMenuDivider(),

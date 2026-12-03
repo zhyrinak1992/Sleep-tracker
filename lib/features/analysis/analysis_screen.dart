@@ -139,12 +139,12 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       '${DateFormat('d MMM', 'ru').format(start)} — ${DateFormat('d MMM', 'ru').format(SleepAnalytics.addCalendarDays(end, -1))}';
 
     Widget sessionList(List<SleepSession> sessions) {
-      if (sessions.isEmpty) return const Text('Нет завершённых записей', style: TextStyle(color: AppTheme.muted));
+      if (sessions.isEmpty) return const Text('Нет завершённых записей', style: TextStyle(color: AppTheme.chromeMuted));
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: sessions.map((session) =>
         Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [
           SizedBox(width: 48, child: Text(DateFormat('HH:mm').format(session.startedAt), style: const TextStyle(fontWeight: FontWeight.w600))),
           Expanded(child: Text(_duration(session.duration!.inMinutes.toDouble()))),
-          if (session.morningRating != null) Text('Оценка ${session.morningRating}/5', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+          if (session.morningRating != null) Text('Оценка ${session.morningRating}/5', style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
         ]))).toList());
     }
 
@@ -329,7 +329,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     : _period == AnalysisPeriod.month
                         ? 'Среднее по неделям месяца · шкала 0–12 ч'
                         : 'Среднее по дням недели · шкала 0–12 ч',
-                style: const TextStyle(color: AppTheme.muted, fontSize: 12),
+                style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 12),
               ),
               const SizedBox(height: 18),
               SizedBox(height: 150, child: _DurationChart(values: chart, period: _period, onTap: (index) => _showChartDetails(context, all, start, previousStart, index))),
@@ -342,7 +342,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               const Divider(height: 20, color: AppTheme.surfaceLight),
               _ComparisonRow(label: 'Ночи с оценкой', current: '${current.rated}', previous: '${previous.rated}'),
               const SizedBox(height: 8),
-              const Text('Сравнение рассчитывается отдельно для каждого показателя. Нет данных — нет процента изменения. Длительность учитывается только для завершённых сессий, оценка — только там, где она действительно сохранена.', style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.45)),
+              const Text('Сравнение рассчитывается отдельно для каждого показателя. Нет данных — нет процента изменения. Длительность учитывается только для завершённых сессий, оценка — только там, где она действительно сохранена.', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12, height: 1.45)),
             ])),
             const SizedBox(height: 14),
             // Регулярность оценивается по всей доступной истории, а не по выбранной неделе/месяцу:
@@ -390,7 +390,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               previousSessions: previous.sessions,
             ),
             const SizedBox(height: 12),
-            const Text('Подробные физиологические измерения и сравнение периодов доступны в разделе «Моё здоровье». Фазы сна и показатели отдельной ночи — в карточке этой ночи.', style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.45)),
+            const Text('Подробные физиологические измерения и сравнение периодов доступны в разделе «Моё здоровье». Фазы сна и показатели отдельной ночи — в карточке этой ночи.', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12, height: 1.45)),
           ],
         ],
       );
@@ -446,12 +446,12 @@ class _MetricCard extends StatelessWidget {
       }
     }
     return SectionCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(color: AppTheme.muted)),
+      Text(title, style: const TextStyle(color: AppTheme.chromeMuted)),
       const SizedBox(height: 7),
       Text(value, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
       const SizedBox(height: 5),
       Row(children: [
-        Expanded(child: Text(detail, style: const TextStyle(color: AppTheme.muted, fontSize: 12))),
+        Expanded(child: Text(detail, style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 12))),
         if (hasComparison && changeLabel != null) ...[
           Icon(changeIcon, size: 16, color: changeColor),
           const SizedBox(width: 3),
@@ -461,7 +461,7 @@ class _MetricCard extends StatelessWidget {
       if (previousValue != null) ...[
         const SizedBox(height: 5),
         Text('Предыдущий период: ${unit == 'мин' ? _duration(previousValue) : '${previousValue!.toStringAsFixed(1)} из 5'}',
-          style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+          style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11)),
       ],
     ]));
   }
@@ -472,10 +472,10 @@ class _ComparisonRow extends StatelessWidget {
   final String label, current, previous;
   @override
   Widget build(BuildContext context) => Row(children: [
-    Expanded(child: Text(label, style: const TextStyle(color: AppTheme.muted))),
+    Expanded(child: Text(label, style: const TextStyle(color: AppTheme.chromeMuted))),
     Text(current, style: const TextStyle(fontWeight: FontWeight.w600)),
     const SizedBox(width: 12),
-    Text('пред. $previous', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+    Text('пред. $previous', style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
   ]);
 }
 
@@ -496,7 +496,7 @@ class _DurationChart extends StatelessWidget {
       final value = values[i];
       final height = value == null ? 0.0 : (value / maxValue * 104).clamp(0.0, 104.0).toDouble();
       return Expanded(child: InkWell(onTap: () => onTap(i), borderRadius: BorderRadius.circular(10), child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-        if (value != null) Text('${(value / 60).toStringAsFixed(1).replaceAll('.', ',')} ч', style: const TextStyle(fontSize: 9, color: AppTheme.muted)),
+        if (value != null) Text('${(value / 60).toStringAsFixed(1).replaceAll('.', ',')} ч', style: const TextStyle(fontSize: 9, color: AppTheme.chromeMuted)),
         const SizedBox(height: 5),
         Container(height: 108, alignment: Alignment.bottomCenter, child: Container(
           height: height,
@@ -504,7 +504,7 @@ class _DurationChart extends StatelessWidget {
           decoration: BoxDecoration(color: value == null ? AppTheme.surfaceLight : AppTheme.teal, borderRadius: BorderRadius.circular(7)),
         )),
         const SizedBox(height: 8),
-        Text(labels[i], style: const TextStyle(fontSize: 10, color: AppTheme.muted)),
+        Text(labels[i], style: const TextStyle(fontSize: 10, color: AppTheme.chromeMuted)),
       ])));
     }));
   }
@@ -538,14 +538,14 @@ class _ClimateSummary extends StatelessWidget {
       return SectionCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Микроклимат спальни', style: TextStyle(fontWeight: FontWeight.w600)),
         const SizedBox(height: 5),
-        const Text('История сохранённых показаний за последние 30 дней', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+        const Text('История сохранённых показаний за последние 30 дней', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
         const SizedBox(height: 12),
         _ClimateMetricLine(title: 'Температура', summary: temperature, samples: samples, metricType: 'temperature'),
         const Divider(height: 18, color: AppTheme.surfaceLight),
         _ClimateMetricLine(title: 'Влажность', summary: humidity, samples: samples, metricType: 'humidity'),
         const SizedBox(height: 8),
         Text('Всего измерений: ${samples.length}. Автоматический сбор с датчика отключён; исторические измерения сохранены. Отсутствующие интервалы не заполняются искусственными данными.',
-          style: const TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.4)),
+          style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11, height: 1.4)),
       ]));
     },
   );
@@ -562,17 +562,17 @@ class _ClimateMetricLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final value = summary;
     if (value == null) {
-      return Row(children: [Expanded(child: Text(title)), const Text('Нет измерений', style: TextStyle(color: AppTheme.muted))]);
+      return Row(children: [Expanded(child: Text(title)), const Text('Нет измерений', style: TextStyle(color: AppTheme.chromeMuted))]);
     }
     final last = DateFormat('d MMM, HH:mm', 'ru').format(value.lastMeasuredAt);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
       const SizedBox(height: 5),
       Text('Мин. ${value.minimum.toStringAsFixed(1)}${value.unit} · сред. ${value.average.toStringAsFixed(1)}${value.unit} · макс. ${value.maximum.toStringAsFixed(1)}${value.unit}', style: const TextStyle(fontSize: 12)),
-      Text('Стандартное отклонение (σ): ${value.standardDeviation.toStringAsFixed(2)}${value.unit}', style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
-      Text('Последнее: ${value.lastValue.toStringAsFixed(1)}${value.unit} · $last · точек: ${value.count}', style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+      Text('Стандартное отклонение (σ): ${value.standardDeviation.toStringAsFixed(2)}${value.unit}', style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11)),
+      Text('Последнее: ${value.lastValue.toStringAsFixed(1)}${value.unit} · $last · точек: ${value.count}', style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11)),
       if (value.coveragePercent != null)
-        Text('Покрытие 15-минутного интервала: ${value.coveragePercent!.toStringAsFixed(0)}%', style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+        Text('Покрытие 15-минутного интервала: ${value.coveragePercent!.toStringAsFixed(0)}%', style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11)),
       const SizedBox(height: 8),
       ClimateTrendChart(samples: samples, metricType: metricType, unit: value.unit),
     ]);
@@ -612,14 +612,14 @@ class _RegularityCard extends StatelessWidget {
         const Text('Регулярность режима сна', style: TextStyle(fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
         const Text('Расчёт по всей доступной истории, независимо от выбранной недели или месяца.',
-          style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.35)),
+          style: TextStyle(color: AppTheme.chromeMuted, fontSize: 11, height: 1.35)),
         const SizedBox(height: 7),
         Text('Фактические ночи: ${result.nights.length} · исключено неполных или изменённых записей: ${result.excludedCount}',
-          style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+          style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
         if (!result.isReliable) ...[
           const SizedBox(height: 9),
           const Text('Пока недостаточно сопоставимых ночей для надёжной оценки. Нужно не менее 7 фактических записей.',
-            style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
+            style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12, height: 1.4)),
         ],
         const SizedBox(height: 12),
         _RegularityValueRow(label: 'Типичное засыпание', value: _clock(result.typicalBedtimeMinute)),
@@ -648,7 +648,7 @@ class _RegularityCard extends StatelessWidget {
         const SizedBox(height: 8),
         const Text(
           'Типичное время рассчитывается по медиане, разброс — по медианному абсолютному отклонению. Используются только завершённые фактические интервалы; ручные, изменённые и неполные записи не включаются в статистику. Время суток учитывает переход через полночь. При смене часового пояса историческое локальное время может быть ограничено текущими данными устройства.',
-          style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.4),
+          style: TextStyle(color: AppTheme.chromeMuted, fontSize: 11, height: 1.4),
         ),
       ],
     ));
@@ -664,7 +664,7 @@ class _RegularityValueRow extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(children: [
-      Expanded(child: Text(label, style: const TextStyle(color: AppTheme.muted))),
+      Expanded(child: Text(label, style: const TextStyle(color: AppTheme.chromeMuted))),
       const SizedBox(width: 12),
       Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
     ]),

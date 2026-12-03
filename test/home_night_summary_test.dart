@@ -76,12 +76,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Готовы ко сну?'), findsNothing);
     expect(find.text('Ложусь спать'), findsOneWidget);
-    expect(find.byType(Image), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+    final sphere = find.byKey(const ValueKey('bedtime-liquid-glass-sphere'));
+    expect(sphere, findsOneWidget);
     final button = find.byKey(const ValueKey('bedtime-orb-button'));
-    final size = tester.getSize(button);
+    final size = tester.getSize(sphere);
     expect(size.width, size.height);
     await tester.tap(button);
     expect(starts, 1);
+    await tester.tap(find.text('Ложусь спать'));
+    expect(starts, 2);
     await tester.pumpWidget(const SizedBox());
     expect(tester.takeException(), isNull);
   });

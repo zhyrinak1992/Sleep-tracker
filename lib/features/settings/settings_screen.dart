@@ -326,7 +326,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               style: const TextStyle(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.w600)),
           if (plan.availableBytes == null)
             const Text('Свободное место проверить не удалось. Перед продолжением убедитесь, что на устройстве достаточно места.',
-              style: TextStyle(color: AppTheme.muted, fontSize: 11))
+              style: TextStyle(color: AppTheme.chromeMuted, fontSize: 11))
           else ...[
             Text('Свободно на накопителе: ${_formatBackupBytes(plan.availableBytes!)}',
               style: const TextStyle(fontSize: 11)),
@@ -384,7 +384,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _restoreImpactSection('Безопасное объединение', mergePlan, merge: true),
                 const SizedBox(height: 12),
                 const Text('До выбора действия база данных и аудиофайлы не изменяются. Если данные приложения изменятся после этого просмотра, восстановление остановится и попросит пересчитать последствия.',
-                  style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.4)),
+                  style: TextStyle(color: AppTheme.chromeMuted, fontSize: 11, height: 1.4)),
               ],
             ),
           ),
@@ -483,7 +483,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const Text('Предложения сравнений', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           const SizedBox(height: 6),
           const Text('На главном экране одновременно появляется не более одной карточки. Повторные предложения требуют новых наблюдений или заметного обновления результата; отдельные push-уведомления не отправляются.',
-            style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.45)),
+            style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12, height: 1.45)),
           const SizedBox(height: 10),
           if (_comparisonFrequency == null)
             const LinearProgressIndicator()
@@ -513,7 +513,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         builder: (context, enabled, _) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Защита приложения', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           const SizedBox(height: 8),
-          const Text('Используется системная биометрия Face ID / Touch ID или код-пароль устройства. При сворачивании приложения экран блокируется; при следующем открытии потребуется подтверждение. Биометрические данные не сохраняются в Sleep Tracker.', style: TextStyle(color: AppTheme.muted, height: 1.45)),
+          const Text('Используется системная биометрия Face ID / Touch ID или код-пароль устройства. При сворачивании приложения экран блокируется; при следующем открытии потребуется подтверждение. Биометрические данные не сохраняются в Sleep Tracker.', style: TextStyle(color: AppTheme.chromeMuted, height: 1.45)),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             title: const Text('Блокировать приложение'),
@@ -531,12 +531,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 8),
           const Text(
             'Резервная копия содержит историю сна, оценки, теги, заметки, показатели, настройки и доступные аудиофрагменты. Новые переносимые архивы .sleepbackup создаются без отдельного пароля.',
-            style: TextStyle(color: AppTheme.muted, height: 1.5),
+            style: TextStyle(color: AppTheme.chromeMuted, height: 1.5),
           ),
           const SizedBox(height: 8),
           const Text(
             'Целостность данных и аудиофайлов проверяется по манифесту и контрольным суммам SHA-256. Старые зашифрованные архивы .stbackup можно импортировать, введя их прежний пароль.',
-            style: TextStyle(color: AppTheme.teal, fontSize: 12, height: 1.45),
+            style: TextStyle(color: AppTheme.chromeAccent, fontSize: 12, height: 1.45),
           ),
           const SizedBox(height: 14),
           SizedBox(width: double.infinity, child: FilledButton.icon(
@@ -557,7 +557,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 8),
           const Text(
             'Перед восстановлением выберите режим: «Объединить» сохранит текущие записи и добавит отсутствующие; «Полная замена» заменит локальную историю данными из архива. Перед полной заменой рекомендуется создать отдельную резервную копию текущих данных.',
-            style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4),
+            style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12, height: 1.4),
           ),
         ],
       )),
@@ -569,12 +569,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           Row(children: [
             const Expanded(child: Text('Apple Health и Apple Watch', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17))),
-            Icon(_healthConnected ? Icons.check_circle : Icons.link, color: _healthConnected ? AppTheme.teal : AppTheme.muted),
+            Icon(_healthConnected ? Icons.check_circle : Icons.link, color: _healthConnected ? AppTheme.chromeAccent : AppTheme.chromeMuted),
           ]),
           const SizedBox(height: 8),
           const Text(
             'Подключите Apple Health, чтобы импортировать интервалы сна, физиологические показатели и дневную активность за последние 30 дней. Доступные шаги, активная энергия, минуты упражнений и тренировки сопоставляются с предшествующим ночи периодом бодрствования. Приложение запрашивает только чтение. Набор данных зависит от разрешений iOS и фактических записей в Apple Health; отсутствующие значения не подставляются.',
-            style: TextStyle(color: AppTheme.muted, height: 1.5),
+            style: TextStyle(color: AppTheme.chromeMuted, height: 1.5),
           ),
           const SizedBox(height: 12),
           SizedBox(width: double.infinity, child: OutlinedButton.icon(
@@ -590,10 +590,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           )),
           const SizedBox(height: 8),
           const Text('Выберите ZIP-архив, экспортированный из приложения «Здоровье». Перед сохранением приложение покажет найденные записи.',
-            style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
+            style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12, height: 1.4)),
           const SizedBox(height: 8),
           Text(_healthConnected ? 'Apple Health подключён. Синхронизацию можно запускать вручную; повторный импорт не создаёт дубликаты ранее добавленных ночей.' : 'Подключение выполняется только после вашего нажатия. Разрешение можно изменить в настройках iOS.',
-            style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
+            style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12, height: 1.4)),
         ],
       )),
       const SizedBox(height: 12),
@@ -601,7 +601,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       SectionCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Аудиособытия', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         const SizedBox(height: 8),
-        const Text('Микрофон анализирует уровень звука во время включённого наблюдения; в файл сохраняются только отдельные фрагменты вокруг обнаруженных звуковых событий, а не вся ночь. Для ночной работы приложение должно быть запущено и получить разрешение микрофона. iOS может прервать фоновый захват — это обязательно проверим на iPhone. После записи событие классифицируется встроенной моделью Apple SoundAnalysis. Если уверенность недостаточна или метка не сопоставлена, остаётся «Неопределённый звук»; категорию можно исправить вручную.', style: TextStyle(color: AppTheme.muted, height: 1.45)),
+        const Text('Микрофон анализирует уровень звука во время включённого наблюдения; в файл сохраняются только отдельные фрагменты вокруг обнаруженных звуковых событий, а не вся ночь. Для ночной работы приложение должно быть запущено и получить разрешение микрофона. iOS может прервать фоновый захват — это обязательно проверим на iPhone. После записи событие классифицируется встроенной моделью Apple SoundAnalysis. Если уверенность недостаточна или метка не сопоставлена, остаётся «Неопределённый звук»; категорию можно исправить вручную.', style: TextStyle(color: AppTheme.chromeMuted, height: 1.45)),
         const SizedBox(height: 12),
         ValueListenableBuilder<bool>(valueListenable: AudioObservationService.instance.observing, builder: (context, recording, _) => Column(children: [
           SizedBox(width: double.infinity, child: FilledButton.icon(
@@ -614,7 +614,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             icon: Icon(paused ? Icons.play_arrow : Icons.pause),
             label: Text(paused ? 'Возобновить наблюдение' : 'Пауза'),
           )),
-          if (recording) const Padding(padding: EdgeInsets.only(top: 10), child: Text('Аудионаблюдение активно. Сохраняются только обнаруженные звуковые события.', style: TextStyle(color: AppTheme.teal))),
+          if (recording) const Padding(padding: EdgeInsets.only(top: 10), child: Text('Аудионаблюдение активно. Сохраняются только обнаруженные звуковые события.', style: TextStyle(color: AppTheme.chromeAccent))),
         ])),
       ])),
       const SizedBox(height: 12),
@@ -623,7 +623,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       SectionCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Отчёты и очистка аудио', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         const SizedBox(height: 8),
-        const Text('Аудиофайлы хранятся не более 7 дней. После этого удаляются только сами файлы, а карточки аудиособытий остаются в истории.', style: TextStyle(color: AppTheme.muted, height: 1.45)),
+        const Text('Аудиофайлы хранятся не более 7 дней. После этого удаляются только сами файлы, а карточки аудиособытий остаются в истории.', style: TextStyle(color: AppTheme.chromeMuted, height: 1.45)),
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
           OutlinedButton.icon(onPressed: _busy ? null : () => _run(() => PdfReportService.exportHistory(days: 7), 'Недельный PDF-отчёт подготовлен.'), icon: const Icon(Icons.picture_as_pdf_outlined), label: const Text('Неделя')),
