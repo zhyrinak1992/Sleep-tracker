@@ -20,7 +20,8 @@ import '../../theme/app_theme.dart';
 import '../../theme/weather_glass_palette.dart';
 import '../../widgets/storage_warning_banner.dart';
 import 'home_environment_card.dart';
-import 'moonrise_backdrop.dart';
+import 'daylight_lake.dart';
+import '../../widgets/sleep_glow.dart';
 import 'home_night_summary.dart';
 import 'bedtime_orb.dart';
 import 'weather_atmosphere.dart';
@@ -101,13 +102,10 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
 
   Future<void> _finish() async {
     if (_finishing) return;
-    final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Завершить эту ночь?'),
-      content: const Text('Аудионаблюдение остановится, а сессия сохранится в дневнике.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Продолжить ночь')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Завершить')),
-      ],
+    final yes = await showDialog<bool>(context: context, builder: (_) => const SleepGlowDialog(
+      title: 'Завершить эту ночь?', message: 'Аудионаблюдение остановится, а сессия сохранится в дневнике.',
+      icon: Icons.nights_stay_outlined, primaryLabel: 'Завершить', primaryIcon: Icons.flag_outlined,
+      secondaryLabel: 'Продолжить ночь', secondaryIcon: Icons.nightlight_round,
     ));
     if (yes != true || !mounted) return;
     setState(() => _finishing = true);
@@ -139,112 +137,88 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       body: Stack(fit: StackFit.expand, children: [
-        MoonriseBackdrop(night: true, animateEntrance: widget.animateEntrance),
-        SafeArea(child: MoonriseControls(animateEntrance: widget.animateEntrance, child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 30),
-          children: [
-            Align(alignment: Alignment.centerLeft, child: IconButton(
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
-              tooltip: 'Свернуть ночной экран',
-            )),
-            const SizedBox(height: 10),
-            const Center(child: Text('Ночное наблюдение', style: TextStyle(
-              letterSpacing: -.4, fontSize: 29, color: Color(0xFFFAF8FF), fontWeight: FontWeight.w700))),
-            const SizedBox(height: 8),
-            const Center(child: Text('Пусть эта ночь будет\nспокойной', textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 25, height: 1.25, fontWeight: FontWeight.w600))),
-            SizedBox(height: (MediaQuery.sizeOf(context).height * .17).clamp(100.0, 150.0).toDouble()),
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 20),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(32),
-                gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-                  colors: [Color(0x5E2A3655), Color(0x6B0E1833)]),
-                border: Border.all(color: const Color(0xFF9B8DE0).withValues(alpha: .45)),
-                boxShadow: [BoxShadow(color: const Color(0xFF8D83D5).withValues(alpha: .16), blurRadius: 38, spreadRadius: 2)],
-              ),
-              child: Column(children: [
-                const Text('ВРЕМЯ НАБЛЮДЕНИЯ', style: TextStyle(letterSpacing: 2, fontSize: 11, color: Color(0xFFAABBD5))),
-                const SizedBox(height: 10),
-                Text(_elapsed(elapsed), style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w300, letterSpacing: 2)),
-                const SizedBox(height: 8),
-                const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(Icons.circle, color: AppTheme.teal, size: 8),
-                  SizedBox(width: 8),
-                  Text('Ночная сессия продолжается', style: TextStyle(color: AppTheme.teal, fontSize: 12)),
-                ]),
-                const SizedBox(height: 12),
-                Divider(color: Colors.white.withValues(alpha: .12)),
-                Row(children: [
-                  Expanded(child: _NightMetric(label: 'Начало', value: DateFormat('HH:mm').format(widget.session.startedAt))),
-                  Expanded(child: _NightMetric(label: 'События', value: '$_eventCount')),
-                ]),
-                const SizedBox(height: 18),
-                Row(children: [
-                  Expanded(child: _NightMetric(label: 'Длительность фрагментов', value: _audioDuration())),
-                  Expanded(child: _NightMetric(label: 'Дата', value: DateFormat('d MMM', 'ru').format(widget.session.startedAt))),
-                ]),
+        // This is the dedicated calm night scene, not a claim about local weather.
+        const DaylightLake(sky: HomeSky(phase: HomeDayPhase.night, weather: WeatherAtmosphere.unknown)),
+        SafeArea(child: Column(children: [
+          Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
+            child: Row(children: [
+              IconButton(onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.keyboard_arrow_down_rounded,color:Color(0xFFFFE0B4),size:28),
+                tooltip:'Свернуть ночной экран'),
+              Expanded(child: Text('Ночное наблюдение',textAlign:TextAlign.center,
+                style:Theme.of(context).textTheme.titleLarge?.copyWith(color:const Color(0xFFFFF3DF),fontSize:23))),
+              const SizedBox(width:48),
+            ])),
+          Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(20, 2, 20, 14),children: [
+            const BedtimeOrb.decorative(),
+            SleepGlowPanel(child: Column(children: [
+              const Text('ВРЕМЯ НАБЛЮДЕНИЯ',style:TextStyle(letterSpacing:2,fontSize:11,color:Color(0xFFFFE0BD))),
+              const SizedBox(height:6),
+              FittedBox(fit:BoxFit.scaleDown,child:Text(_elapsed(elapsed),style:const TextStyle(
+                fontSize:42,fontWeight:FontWeight.w300,letterSpacing:2,color:Color(0xFFFFF0D8)))),
+              const SizedBox(height:5),
+              const Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+                Icon(Icons.circle,color:AppTheme.teal,size:8),SizedBox(width:7),
+                Flexible(child:Text('Ночная сессия продолжается',style:TextStyle(color:AppTheme.teal,fontSize:12))),
               ]),
-            ),
-            const SizedBox(height: 20),
-            ValueListenableBuilder<bool>(
-              valueListenable: AudioObservationService.instance.observing,
-              builder: (context, observing, _) => ValueListenableBuilder<bool>(
-                valueListenable: AudioObservationService.instance.paused,
-                builder: (context, paused, _) => Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: .045),
-                    borderRadius: BorderRadius.circular(24), border: Border.all(color: Colors.white.withValues(alpha: .09))),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Icon(observing && !paused ? Icons.graphic_eq_rounded : Icons.mic_off_rounded, color: AppTheme.teal),
-                      const SizedBox(width: 10),
-                      Expanded(child: Text(!observing ? 'Аудио не активно' : paused ? 'Аудио на паузе' : 'Аудионаблюдение активно',
-                        style: const TextStyle(fontWeight: FontWeight.w600))),
-                    ]),
-                    const SizedBox(height: 8),
-                    const Text('Сохраняются отдельные звуковые события. Тихие промежутки не записываются.',
-                      style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
-                    if (observing) ...[
-                      const SizedBox(height: 14),
-                      SizedBox(width: double.infinity, child: OutlinedButton.icon(
-                        onPressed: () => _pause(paused),
-                        icon: Icon(paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
-                        label: Text(paused ? 'Возобновить аудио' : 'Пауза аудио'),
-                      )),
-                    ],
+              const Divider(color:Color(0x44FFE0BD),height:20),
+              Row(children:[
+                Expanded(child:_NightMetric(icon:Icons.access_time,label:'Начало',value:DateFormat('HH:mm').format(widget.session.startedAt))),
+                Expanded(child:_NightMetric(icon:Icons.graphic_eq,label:'События',value:'$_eventCount')),
+              ]),
+              const Divider(color:Color(0x33FFE0BD),height:18),
+              Row(children:[
+                Expanded(child:_NightMetric(icon:Icons.hourglass_bottom,label:'Длительность фрагментов',value:_audioDuration())),
+                Expanded(child:_NightMetric(icon:Icons.calendar_today_outlined,label:'Дата',value:DateFormat('d MMM','ru').format(widget.session.startedAt))),
+              ]),
+            ])),
+            const SizedBox(height:12),
+            ValueListenableBuilder<bool>(valueListenable:AudioObservationService.instance.observing,
+              builder:(context,observing,_)=>ValueListenableBuilder<bool>(
+                valueListenable:AudioObservationService.instance.paused,
+                builder:(context,paused,_)=>SleepGlowPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Row(children:[
+                    Icon(observing&&!paused?Icons.graphic_eq_rounded:Icons.mic_off_rounded,color:const Color(0xFFFFD99D)),
+                    const SizedBox(width:9),
+                    Expanded(child:Text(!observing?'Аудио не активно':paused?'Аудио на паузе':'Аудионаблюдение активно',
+                      style:const TextStyle(fontWeight:FontWeight.w600,color:Color(0xFFFFEAD4)))),
                   ]),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            SizedBox(width: double.infinity, child: FilledButton.icon(
-              onPressed: _finishing ? null : _finish,
-              icon: const Icon(Icons.wb_sunny_outlined),
-              label: Text(_finishing ? 'Сохраняем ночь…' : 'Я проснулась'),
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFBAA8FA), foregroundColor: const Color(0xFF201A3D),
-                padding: const EdgeInsets.symmetric(vertical: 18), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
-            )),
-            const SizedBox(height: 12),
+                  const SizedBox(height:7),
+                  const Text('Сохраняются отдельные звуковые события. Тихие промежутки не записываются.',
+                    style:TextStyle(color:Color(0xFFFFE5D2),fontSize:12,height:1.35)),
+                  if(observing)...[
+                    const SizedBox(height:12),
+                    SizedBox(width:double.infinity,child:SleepGlowButton(onPressed:_finishing?null:()=>_pause(paused),
+                      icon:paused?Icons.play_arrow_rounded:Icons.pause_rounded,label:paused?'Возобновить аудио':'Пауза аудио')),
+                  ],
+                ])),
+              )),
+            const SizedBox(height:10),
             Text('Анализ без часов — экспериментальный сбор акустических признаков: $_acousticEpochs интервалов по 30 с. Фазы пока рассчитываются только по доступным данным Apple Health.',
-              textAlign: TextAlign.center, style: const TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.4)),
-          ],
-        ))),
+              textAlign:TextAlign.center,style:const TextStyle(color:Color(0xFFFFE5D2),fontSize:11,height:1.4)),
+          ])),
+          // Fixed in the safe area: never cropped or dependent on scroll position.
+          Padding(padding:const EdgeInsets.fromLTRB(20,6,20,10),child:SizedBox(width:double.infinity,
+            child:SleepGlowButton(key:const ValueKey('night-finish-button'),primary:false,
+              onPressed:_finishing?null:_finish,icon:Icons.flag_outlined,label:_finishing?'Сохраняем ночь…':'Завершить'))),
+        ])),
       ]),
     );
   }
 }
 
 class _NightMetric extends StatelessWidget {
-  const _NightMetric({required this.label, required this.value});
-  final String label;
-  final String value;
+  const _NightMetric({required this.icon,required this.label,required this.value});
+  final IconData icon;
+  final String label,value;
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Text(label, style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
-    const SizedBox(height: 5),
-    Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+  Widget build(BuildContext context)=>Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+    Icon(icon,size:19,color:const Color(0xFFFFD99D)),const SizedBox(width:7),
+    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(label,style:const TextStyle(color:Color(0xFFFFE5D2),fontSize:11)),
+      const SizedBox(height:3),
+      Text(value,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600,color:Color(0xFFFFF1DF))),
+    ])),
   ]);
 }
 
@@ -544,22 +518,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final choice = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Ночь завершена'),
-        content: const Text(
-          'Ночная запись сохранена. Можно сразу открыть подробный отчёт по этой ночи и заполнить утреннюю оценку самочувствия.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Позже'),
-          ),
-          FilledButton.icon(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            icon: const Icon(Icons.summarize_outlined),
-            label: const Text('Сформировать утренний отчёт'),
-          ),
-        ],
+      builder: (_) => const SleepGlowDialog(
+        title:'Ночь завершена',
+        message:'Ночная запись сохранена. Можно сразу открыть подробный отчёт по этой ночи и заполнить утреннюю оценку самочувствия.',
+        icon:Icons.assignment_turned_in_outlined,primaryLabel:'Сформировать утренний отчёт',
+        primaryIcon:Icons.summarize_outlined,secondaryLabel:'Позже',secondaryIcon:Icons.access_time,
       ),
     );
 
