@@ -36,6 +36,26 @@ class _SleepTrackerAppState extends State<SleepTrackerApp> {
   final _weatherResolved = ValueNotifier<bool>(false);
   final _startupReady = ValueNotifier<bool>(false);
   final _rootBlur = ValueNotifier<bool>(false);
+  Timer? _minimumSplashTimer;
+  bool _minimumSplashElapsed=false;
+  bool _firstLandscapeReady=false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if(!mounted) return;
+      _minimumSplashTimer=Timer(const Duration(seconds:5),() {
+        if(!mounted) return;
+        _minimumSplashElapsed=true;
+        _revealHomeIfReady();
+      });
+    });
+  }
+
+  void _revealHomeIfReady() {
+    if(mounted&&_minimumSplashElapsed&&_firstLandscapeReady) _startupReady.value=true;
+  }
 
   void _acceptWeather(HomeSky sky) {
     if (!mounted) return;
@@ -44,12 +64,14 @@ class _SleepTrackerAppState extends State<SleepTrackerApp> {
   }
   void _landscapeReady(HomeSky sky) {
     if (mounted && _weatherResolved.value && sky==_weather.value) {
-      _startupReady.value=true;
+      _firstLandscapeReady=true;
+      _revealHomeIfReady();
     }
   }
 
   @override
   void dispose() {
+    _minimumSplashTimer?.cancel();
     _routeObserver.dispose();
     _weather.dispose();
     _weatherResolved.dispose();

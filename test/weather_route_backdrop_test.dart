@@ -45,6 +45,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(home:Scaffold(body:WeatherStartupCover(
       ready:ready,child:const Text('Home')))));
     expect(find.byKey(const ValueKey('weather-startup-cover')),findsOneWidget);
+    expect(find.byKey(const ValueKey('launch-gold-shine')),findsOneWidget);
+    expect(find.text('Подготавливаем пейзаж…'),findsNothing);
     ready.value=true;
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('weather-startup-cover')),findsNothing);

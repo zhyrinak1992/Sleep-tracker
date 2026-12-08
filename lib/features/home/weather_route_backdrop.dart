@@ -112,18 +112,82 @@ class WeatherStartupCover extends StatelessWidget {
         IgnorePointer(ignoring:visible,child:AnimatedSwitcher(
           duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:260),
           child:visible?const SizedBox.expand(key:ValueKey('weather-startup-done')):
-            const ColoredBox(key:ValueKey('weather-startup-cover'),color:AppTheme.background,
-              child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
-                Icon(Icons.nights_stay_rounded,color:Color(0xFFFFDDBF),size:58),
-                SizedBox(height:18),
-                Text('Sleep Tracker',style:TextStyle(color:Color(0xFFFFE6C5),fontSize:24,fontWeight:FontWeight.w300,letterSpacing:1)),
-                SizedBox(height:12),
-                Text('Подготавливаем пейзаж…',style:TextStyle(color:Color(0xFFE0CFC3),fontSize:13)),
-              ]))),
+            const SleepTrackerLaunchArtwork(key:ValueKey('weather-startup-cover')),
         )),
       ],
     ),
   );
+}
+
+/// The approved artwork has no embedded loading caption or frozen bar.
+/// The golden highlight is drawn independently at the reference coordinates,
+/// using the same cover scaling as the source image.
+class SleepTrackerLaunchArtwork extends StatefulWidget {
+  const SleepTrackerLaunchArtwork({super.key});
+  static const asset='assets/launch_screen.webp';
+  @override
+  State<SleepTrackerLaunchArtwork> createState()=>_SleepTrackerLaunchArtworkState();
+}
+
+class _SleepTrackerLaunchArtworkState extends State<SleepTrackerLaunchArtwork>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _shine=AnimationController(vsync:this,duration:const Duration(milliseconds:1700));
+  bool _still=false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still=MediaQuery.disableAnimationsOf(context)||!TickerMode.of(context);
+    if(_still) {
+      _shine.stop();
+      _shine.value=.5;
+    } else if(!_shine.isAnimating) {
+      _shine.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _shine.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context)=>ColoredBox(color:AppTheme.background,
+    child:Semantics(label:'Sleep Tracker',child:ExcludeSemantics(
+      child:ClipRect(child:FittedBox(fit:BoxFit.cover,alignment:Alignment.center,
+        child:SizedBox(width:720,height:1520,child:Stack(fit:StackFit.expand,children:[
+          Image.asset(SleepTrackerLaunchArtwork.asset,fit:BoxFit.fill,
+            errorBuilder:(_,_,_)=>const Center(child:Text('Sleep Tracker',
+              style:TextStyle(color:Color(0xFFFFE6C5),fontSize:42)))),
+          Positioned(left:174,right:174,top:920,height:16,
+            child:RepaintBoundary(child:CustomPaint(key:const ValueKey('launch-gold-shine'),
+              painter:_LaunchShinePainter(_shine)))),
+        ])),
+      )),
+    )));
+}
+
+class _LaunchShinePainter extends CustomPainter {
+  _LaunchShinePainter(this.motion):super(repaint:motion);
+  final Animation<double> motion;
+  @override
+  void paint(Canvas canvas,Size size) {
+    final track=RRect.fromRectAndRadius(Rect.fromLTWH(0,3,size.width,size.height-6),const Radius.circular(8));
+    canvas.drawRRect(track,Paint()..color=const Color(0x554F3C75));
+    canvas.drawRRect(track,Paint()..color=const Color(0xAA9E86BA)..style=PaintingStyle.stroke..strokeWidth=1.5);
+    canvas.save();
+    canvas.clipRRect(track);
+    final x=motion.value*(size.width+200)-100;
+    final beam=Rect.fromLTWH(x-112,0,224,size.height);
+    canvas.drawRect(beam,Paint()..shader=const LinearGradient(colors:[
+      Color(0x00F5AE42),Color(0x77EFA449),Color(0xFFFFCE7B),
+      Color(0xFFFFF3C8),Color(0x88FFB95C),Color(0x00F5AE42)],
+      stops:[0,.28,.48,.56,.67,1]).createShader(beam));
+    canvas.restore();
+  }
+  @override
+  bool shouldRepaint(covariant _LaunchShinePainter oldDelegate)=>oldDelegate.motion!=motion;
 }
 
 /// Transparent pages must not slide over a second live page. A zero-duration

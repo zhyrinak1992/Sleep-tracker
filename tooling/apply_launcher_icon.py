@@ -5,39 +5,59 @@ Run after flutter create. Requires Pillow in the build environment, not the app.
 import argparse
 import hashlib
 import json
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from PIL import Image, ImageFilter, ImageDraw
+from PIL import Image
 
-SOURCE = Path("assets/sleep_tracker_app_icon.png")
-EXPECTED = "e90c14af6c4ebcb9a154af4d3b90f5b20293ba96b0aec3e771fdd1b34a6f152d"
+SOURCE = Path("assets/sleep_tracker_icon56.jpg")
+EXPECTED = "93ced6116dbd88eac04260778a0f7059c6e2a662383a993784ddcbdc35cd4ff5"
 
 
 def load_icon():
     if hashlib.sha256(SOURCE.read_bytes()).hexdigest() != EXPECTED:
         raise ValueError("Approved launcher icon checksum mismatch")
     with Image.open(SOURCE) as image:
-        if image.size != (1254, 1254) or image.mode != "RGB":
-            raise ValueError("Expected approved original 1254x1254 RGB PNG")
-        # Remove the painted inner square and dark border, retaining the exact artwork.
-        # iOS supplies its own rounded mask. Keep the approved source unchanged.
-        # Shrink the motif by 20% compared with build 37. Continue the
-        # blue-violet background outward with feathered edge extension,
-        # not a black frame or a new drawn icon mask.
-        inner = image.crop((180, 180, 1074, 1074)).resize((820, 820), Image.Resampling.LANCZOS)
-        pad = 102
-        out = Image.new("RGB", (1024, 1024))
-        out.paste(inner, (pad, pad))
-        out.paste(inner.crop((0, 0, 1, 820)).resize((pad, 820)), (0, pad))
-        out.paste(inner.crop((819, 0, 820, 820)).resize((pad, 820)), (922, pad))
-        out.paste(out.crop((0, pad, 1024, pad + 1)).resize((1024, pad)), (0, 0))
-        out.paste(out.crop((0, 921, 1024, 922)).resize((1024, pad)), (0, 922))
-        out = out.filter(ImageFilter.GaussianBlur(24))
-        mask = Image.new("L", (820, 820))
-        ImageDraw.Draw(mask).rectangle((16, 16, 803, 803), fill=255)
-        mask = mask.filter(ImageFilter.GaussianBlur(8))
-        out.paste(inner, (pad, pad), mask)
-        return out
+        if image.size != (1024, 1024) or image.mode != "RGB":
+            raise ValueError("Expected approved 1024x1024 RGB icon")
+        return image.copy()
+
+
+def apply_ios_launch():
+    # The OS launch screen is static; Flutter animates the gold bar after
+    # startup. Both use the same approved full-bleed background.
+    folder = Path("ios/Runner/Assets.xcassets/LaunchImage.imageset")
+    manifest = json.loads((folder / "Contents.json").read_text())
+    with Image.open("assets/launch_screen.webp") as image:
+        for entry in manifest["images"]:
+            filename = entry.get("filename")
+            if filename:
+                image.convert("RGB").save(folder / filename, format="PNG")
+    storyboard = Path("ios/Runner/Base.lproj/LaunchScreen.storyboard")
+    tree = ET.parse(storyboard)
+    root = tree.getroot()
+    view = root.find(".//viewController/view")
+    artwork = view.find("./subviews/imageView") if view is not None else None
+    if artwork is None:
+        raise ValueError("Flutter launch storyboard image view missing")
+    artwork.set("contentMode", "scaleAspectFill")
+    artwork.set("clipsSubviews", "YES")
+    artwork.set("image", "LaunchImage")
+    artwork.set("translatesAutoresizingMaskIntoConstraints", "NO")
+    constraints = view.find("constraints")
+    if constraints is None:
+        constraints = ET.SubElement(view, "constraints")
+    for item in list(constraints):
+        if artwork.get("id") in (item.get("firstItem"), item.get("secondItem")):
+            constraints.remove(item)
+    for edge in ("leading", "trailing", "top", "bottom"):
+        ET.SubElement(constraints, "constraint", {
+            "firstItem": artwork.get("id"), "firstAttribute": edge,
+            "secondItem": view.get("id"), "secondAttribute": edge,
+            "id": "ST-launch-" + edge,
+        })
+    tree.write(storyboard, encoding="utf-8", xml_declaration=True)
+    print("Installed matching static iOS launch artwork")
 
 
 def apply_ios(image):
@@ -79,3 +99,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     icon = load_icon()
     (apply_ios if args.platform == "ios" else apply_android)(icon)
+    if args.platform == "ios":
+        apply_ios_launch()
