@@ -24,20 +24,56 @@ void main() {
     }
   });
 
-  testWidgets('new night has an entrance, reduced motion remains immediate', (tester) async {
+  testWidgets('night swap never paints two page foregrounds, entrance is independent', (tester) async {
     final nav=GlobalKey<NavigatorState>();
-    await tester.pumpWidget(MaterialApp(navigatorKey:nav,home:const Scaffold(body:Text('Home'))));
-    final route=NightObservationRoute<void>(animate:true,builder:(_)=>const Scaffold(body:NightEntrance(
-      enabled:true,start:.2,end:.8,child:Text('Night'))));
-    expect(route.transitionDuration,const Duration(milliseconds:1150));
+    final homeVisibility=AnimationController(vsync:tester,duration:const Duration(milliseconds:340),value:1);
+    await tester.pumpWidget(MaterialApp(navigatorKey:nav,
+      home:NightForegroundGate(visibility:homeVisibility,child:const Scaffold(
+        body:Text('Home'),bottomNavigationBar:Text('Navigation')))));
+    homeVisibility.reverse();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds:340));
+    expect(homeVisibility.value,0);
+    final outgoing=tester.widget<FadeTransition>(find.byKey(const ValueKey('night-outgoing-foreground')));
+    expect(outgoing.opacity.value,0);
+    final route=NightObservationRoute<void>(animate:true,builder:(_)=>const Scaffold(
+      backgroundColor:Colors.transparent,
+      body:NightEntrance(enabled:true,start:.2,end:.8,child:Text('Night'))));
+    expect(route.transitionDuration,Duration.zero);
     nav.currentState!.push(route);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds:1150));
+    await tester.pump();
+    expect(find.text('Home'),findsNothing);
+    expect(find.text('Navigation'),findsNothing);
+    final fade=find.descendant(of:find.byType(NightEntrance),matching:find.byType(FadeTransition));
+    expect(tester.widget<FadeTransition>(fade).opacity.value,0);
+    await tester.pump(const Duration(milliseconds:725));
+    final midpoint=tester.widget<FadeTransition>(fade).opacity.value;
+    expect(midpoint,greaterThan(0));
+    expect(midpoint,lessThan(1));
+    expect(find.text('Home'),findsNothing);
+    await tester.pump(const Duration(milliseconds:725));
     await tester.pumpAndSettle();
-    expect(find.text('Night'),findsOneWidget);
+    expect(tester.widget<FadeTransition>(fade).opacity.value,1);
     nav.currentState!.pop();
     await tester.pumpAndSettle();
-    expect(NightObservationRoute<void>(animate:false,builder:(_)=>const SizedBox()).transitionDuration,Duration.zero);
+    expect(find.text('Night'),findsNothing);
+    homeVisibility.forward();
+    await tester.pumpAndSettle();
+    expect(homeVisibility.value,1);
+    expect(find.text('Home'),findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    homeVisibility.dispose();
+  });
+
+  testWidgets('reduced motion night entrance is immediately visible', (tester) async {
+    await tester.pumpWidget(MaterialApp(builder:(context,child)=>MediaQuery(
+      data:MediaQuery.of(context).copyWith(disableAnimations:true),child:child!),
+      home:const NightEntranceSequence(animate:true,child:Scaffold(
+        body:NightEntrance(enabled:true,start:.2,end:.8,child:Text('Night'))))));
+    expect(find.text('Night'),findsOneWidget);
+    expect(find.descendant(of:find.byType(NightEntrance),matching:find.byType(FadeTransition)),findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('startup cover hides the provisional page until landscape is ready',(tester) async {

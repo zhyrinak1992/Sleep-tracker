@@ -206,20 +206,81 @@ class WeatherImmediateRoute<T> extends MaterialPageRoute<T> {
   Duration get reverseTransitionDuration => Duration.zero;
 }
 
-/// Only opening a brand-new observation gets a cinematic entrance.
-/// The page is opaque to Navigator, but its transparent scaffold exposes
-/// the persistent weather backdrop. Only its foreground content animates.
+/// Fade the entire outgoing foreground, never the persistent weather layer.
+class NightForegroundGate extends StatelessWidget {
+  const NightForegroundGate({super.key,required this.visibility,required this.child});
+  final Animation<double> visibility;
+  final Widget child;
+  @override
+  Widget build(BuildContext context)=>AnimatedBuilder(animation:visibility,child:child,
+    builder:(_,content)=>IgnorePointer(ignoring:visibility.value<1,
+      child:ExcludeSemantics(excluding:visibility.value<1,
+        child:FadeTransition(key:const ValueKey('night-outgoing-foreground'),
+          opacity:visibility.drive(CurveTween(curve:Curves.easeInOutCubic)),child:content))));
+}
+
+/// Zero-duration navigator swap: the previous page is offstage immediately.
+/// The entrance is an independent, post-frame foreground animation, rather
+/// than a route animation which leaves two transparent pages visible.
 class NightObservationRoute<T> extends PageRouteBuilder<T> {
   NightObservationRoute({required WidgetBuilder builder, required bool animate})
     : super(
       settings: const RouteSettings(name: nightObservationRouteName),
       fullscreenDialog: true,
-      transitionDuration: animate ? const Duration(milliseconds:1150) : Duration.zero,
+      transitionDuration: Duration.zero,
       reverseTransitionDuration: Duration.zero,
       allowSnapshotting:false,
-      pageBuilder: (context, animation, secondaryAnimation) => builder(context),
+      pageBuilder: (context, animation, secondaryAnimation) =>
+        NightEntranceSequence(animate:animate,child:Builder(builder:builder)),
       transitionsBuilder: (context, animation, secondaryAnimation, child) => child,
     );
+}
+
+class _NightEntranceScope extends InheritedWidget {
+  const _NightEntranceScope({required this.progress,required super.child});
+  final Animation<double> progress;
+  @override
+  bool updateShouldNotify(_NightEntranceScope oldWidget)=>progress!=oldWidget.progress;
+}
+
+class NightEntranceSequence extends StatefulWidget {
+  const NightEntranceSequence({super.key,required this.animate,required this.child});
+  static const duration=Duration(milliseconds:1450);
+  final bool animate;
+  final Widget child;
+  @override
+  State<NightEntranceSequence> createState()=>_NightEntranceSequenceState();
+}
+
+class _NightEntranceSequenceState extends State<NightEntranceSequence>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _progress=AnimationController(vsync:this,
+    duration:NightEntranceSequence.duration);
+  bool _scheduled=false;
+  bool _reduced=false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduced=!widget.animate||MediaQuery.disableAnimationsOf(context);
+    if(_reduced) {
+      _progress.value=1;
+    } else if(!_scheduled&&_progress.value<1) {
+      _scheduled=true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if(mounted&&!_reduced) _progress.forward();
+      });
+    }
+  }
+  @override
+  void dispose() {
+    _progress.dispose();
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context)=>_NightEntranceScope(progress:_progress,
+    child:AnimatedBuilder(animation:_progress,child:widget.child,
+      builder:(_,content)=>IgnorePointer(ignoring:_progress.value<1,
+        child:ExcludeSemantics(excluding:_progress.value<1,child:content))));
 }
 
 class NightEntrance extends StatelessWidget {
@@ -230,11 +291,12 @@ class NightEntrance extends StatelessWidget {
   final double start,end;
   @override
   Widget build(BuildContext context) {
-    final route=ModalRoute.of(context)?.animation;
-    if(!enabled || MediaQuery.disableAnimationsOf(context) || route==null) return child;
-    final progress=route.drive(CurveTween(curve:Interval(start,end,curve:Curves.easeOutCubic)));
+    final animation=context.dependOnInheritedWidgetOfExactType<_NightEntranceScope>()?.progress;
+    if(!enabled || MediaQuery.disableAnimationsOf(context) || animation==null) return child;
+    final progress=animation.drive(CurveTween(curve:Interval(start,end,curve:Curves.easeOutCubic)));
+    // No translation into adjacent panels: each element stays inside its
+    // own layout rectangle. The golden sphere and cards gently grow in place.
     return FadeTransition(opacity:progress,
-      child:orb ? ScaleTransition(scale:progress.drive(Tween<double>(begin:.78,end:1)),child:child)
-        : SlideTransition(position:progress.drive(Tween<Offset>(begin:const Offset(0,.10),end:Offset.zero)),child:child));
+      child:ScaleTransition(scale:progress.drive(Tween<double>(begin:orb ? .78 : .96,end:1)),child:child));
   }
 }

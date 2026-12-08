@@ -137,7 +137,7 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   int _index = 0;
   HomeSky _weather = HomeSky.fallback(DateTime.now());
 
@@ -149,10 +149,32 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   final _database = SleepDatabase.instance;
   final List<Widget?> _pages = List<Widget?>.filled(6, null);
   Timer? _cleanupTimer;
+  late final AnimationController _homeForeground=AnimationController(vsync:this,
+    duration:const Duration(milliseconds:340),value:1);
+
+  Future<void> _hideHomeForNight() async {
+    if(!mounted||widget.startupReady==null) return;
+    if(MediaQuery.disableAnimationsOf(context)) {
+      _homeForeground.value=0;
+    } else {
+      await _homeForeground.reverse().orCancel;
+    }
+  }
+
+  void _restoreHomeAfterNight() {
+    if(!mounted) return;
+    if(MediaQuery.disableAnimationsOf(context)) {
+      _homeForeground.value=1;
+    } else {
+      _homeForeground.forward();
+    }
+  }
+
   Widget _createPage(int index) {
     switch (index) {
       case 0:
-        return HomeScreen(database: _database, onWeatherChanged: _updateWeather);
+        return HomeScreen(database: _database, onWeatherChanged: _updateWeather,
+          beforeNightRoute:_hideHomeForNight,afterNightRoute:_restoreHomeAfterNight);
       case 1:
         return AnalysisScreen(database: _database);
       case 2:
@@ -203,6 +225,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _homeForeground.dispose();
     _cleanupTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -321,6 +344,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         ],
       )))),
     );
-    return shared?WeatherStartupCover(ready:widget.startupReady!,child:page):page;
+    return shared?WeatherStartupCover(ready:widget.startupReady!,
+      child:NightForegroundGate(visibility:_homeForeground,child:page)):page;
   }
 }

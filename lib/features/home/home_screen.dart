@@ -226,9 +226,12 @@ class _NightMetric extends StatelessWidget {
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.database, this.onWeatherChanged});
+  const HomeScreen({super.key, required this.database, this.onWeatherChanged,
+    this.beforeNightRoute,this.afterNightRoute});
   final SleepDatabase database;
   final ValueChanged<HomeSky>? onWeatherChanged;
+  final Future<void> Function()? beforeNightRoute;
+  final VoidCallback? afterNightRoute;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -398,10 +401,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final session=await start;
         await minimumPulse;
         if (!mounted) return;
-        final completed = await Navigator.of(context).push<bool>(NightObservationRoute(
-          animate:!reduceMotion,
-          builder: (_) => NightSessionScreen(database: widget.database, session: session),
-        ));
+        bool? completed;
+        try {
+          // The entire outgoing foreground (including navigation) must
+          // finish fading before inserting the transparent night route.
+          await widget.beforeNightRoute?.call();
+          if(!mounted) return;
+          completed=await Navigator.of(context).push<bool>(NightObservationRoute(
+            animate:!reduceMotion,
+            builder: (_) => NightSessionScreen(database: widget.database, session: session),
+          ));
+        } finally {
+          widget.afterNightRoute?.call();
+        }
         if(mounted) setState(()=>_startingNight=false);
         await _refresh();
         if (completed == true) {
@@ -432,10 +444,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _returnToNight() async {
     final session = _open;
     if (session == null || !mounted) return;
-    final completed = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      settings: const RouteSettings(name: nightObservationRouteName),
+    final completed = await Navigator.of(context).push<bool>(NightObservationRoute(
+      animate:false,
       builder: (_) => NightSessionScreen(database: widget.database, session: session, animateEntrance: false),
-      fullscreenDialog: true,
     ));
     await _refresh();
     if (completed == true) await _offerMorningReport(session.id);
