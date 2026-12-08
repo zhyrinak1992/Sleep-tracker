@@ -59,6 +59,17 @@ class HomeSky {
   int get hashCode => Object.hash(weather, phase, windy);
 }
 
+/// The same live weather state is visible above the Navigator, including
+/// full-screen observation routes. No second weather request or forced phase.
+class HomeSkyScope extends InheritedNotifier<ValueNotifier<HomeSky>> {
+  const HomeSkyScope({super.key, required ValueNotifier<HomeSky> weather, required super.child})
+    : super(notifier: weather);
+
+  static HomeSky of(BuildContext context) =>
+    context.dependOnInheritedWidgetOfExactType<HomeSkyScope>()?.notifier?.value
+      ?? HomeSky.fallback(DateTime.now());
+}
+
 class WeatherAtmosphereLayer extends StatefulWidget {
   const WeatherAtmosphereLayer({super.key, required this.atmosphere, this.night = true, this.windy = false});
   final WeatherAtmosphere atmosphere;

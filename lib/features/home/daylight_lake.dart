@@ -60,6 +60,23 @@ Offset lakeMotionOffset(double x, double y, double t, {required bool windy}) {
       tree*.003*math.sin(angle+x*5+y*9)));
 }
 
+/// Shared, unblurred live composition used by Home and night observation.
+/// The optional explicit sky also supports standalone AppShell previews/tests.
+class HomeWeatherLandscape extends StatelessWidget {
+  const HomeWeatherLandscape({super.key, this.sky});
+  final HomeSky? sky;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = sky ?? HomeSkyScope.of(context);
+    return Stack(fit: StackFit.expand, children: [
+      DaylightLake(sky: current),
+      WeatherAtmosphereLayer(atmosphere: current.weather,
+        night: current.phase == HomeDayPhase.night, windy: current.windy),
+    ]);
+  }
+}
+
 class DaylightLake extends StatefulWidget {
   const DaylightLake({super.key, required this.sky});
   final HomeSky sky;

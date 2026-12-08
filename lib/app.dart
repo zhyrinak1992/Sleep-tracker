@@ -65,9 +65,10 @@ class _SleepTrackerAppState extends State<SleepTrackerApp> {
       debugShowCheckedModeBanner: false,
       theme: weatherPageTheme(WeatherGlassPalette.forSky(sky).applyTo(AppTheme.dark)),
       navigatorObservers: [_routeObserver],
-      builder: (context, navigator) => WeatherRouteBackdrop(
-        weather: _weather, active: _routeObserver.active,
-        child: navigator ?? const SizedBox.shrink(),
+      builder: (context, navigator) => HomeSkyScope(
+        weather: _weather,
+        child: WeatherRouteBackdrop(weather: _weather, active: _routeObserver.active,
+          child: navigator ?? const SizedBox.shrink()),
       ),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -250,11 +251,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 imageFilter: ui.ImageFilter.blur(sigmaX: 5, sigmaY: 5),
                 child: Transform.scale(
                   scale: _index == 0 ? 1 : 1.035,
-                  child: Stack(fit: StackFit.expand, children: [
-                    DaylightLake(sky: sky),
-                    WeatherAtmosphereLayer(atmosphere: sky.weather,
-                      night: sky.phase == HomeDayPhase.night, windy: sky.windy),
-                  ]),
+                  child: HomeWeatherLandscape(sky: sky),
                 ),
               ),
             ),

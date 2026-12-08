@@ -137,8 +137,8 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       body: Stack(fit: StackFit.expand, children: [
-        // This is the dedicated calm night scene, not a claim about local weather.
-        const DaylightLake(sky: HomeSky(phase: HomeDayPhase.night, weather: WeatherAtmosphere.unknown)),
+        // Exactly the same live weather composition as the Home screen.
+        const HomeWeatherLandscape(),
         SafeArea(child: Column(children: [
           Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
             child: Row(children: [

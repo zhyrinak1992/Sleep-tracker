@@ -80,11 +80,7 @@ class WeatherRouteBackdrop extends StatelessWidget {
                     scale: 1.035,
                     child: ValueListenableBuilder<HomeSky>(
                       valueListenable: weather,
-                      builder: (_, sky, _) => Stack(fit: StackFit.expand, children: [
-                        DaylightLake(sky: sky),
-                        WeatherAtmosphereLayer(atmosphere: sky.weather,
-                          night: sky.phase == HomeDayPhase.night, windy: sky.windy),
-                      ]),
+                      builder: (_, sky, _) => HomeWeatherLandscape(sky: sky),
                     ),
                   ),
                 ),
