@@ -42,7 +42,6 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
   DateTime _now = DateTime.now();
   int _eventCount = 0;
   int _audioSeconds = 0;
-  int _acousticEpochs = 0;
   bool _finishing = false;
 
   @override
@@ -68,13 +67,11 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
 
   Future<void> _loadStats() async {
     final rows = await widget.database.getAudioEvents(sessionId: widget.session.id);
-    final epochs = await widget.database.countAcousticEpochs(widget.session.id);
     if (!mounted) return;
     _externalCompletion();
     if (!mounted || _finishing) return;
     setState(() {
       _eventCount = rows.length;
-      _acousticEpochs = epochs;
       _audioSeconds = rows.fold<int>(0, (sum, row) => sum + (((row['duration_ms'] as int?) ?? 0) ~/ 1000));
     });
   }
@@ -196,9 +193,6 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
                   ],
                 ])),
               )),.48,.93),
-            const SizedBox(height:10),
-            _reveal(Text('Анализ без часов — экспериментальный сбор акустических признаков: $_acousticEpochs интервалов по 30 с. Фазы пока рассчитываются только по доступным данным Apple Health.',
-              textAlign:TextAlign.center,style:const TextStyle(color:Color(0xFFFFE5D2),fontSize:11,height:1.4)),.50,.95),
           ])),
           // Fixed in the safe area: never cropped or dependent on scroll position.
           _reveal(Padding(padding:const EdgeInsets.fromLTRB(20,6,20,10),child:SizedBox(width:double.infinity,
