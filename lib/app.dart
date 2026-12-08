@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'data/notification_service.dart';
 import 'data/audio_observation_service.dart';
@@ -32,11 +33,28 @@ class SleepTrackerApp extends StatefulWidget {
 class _SleepTrackerAppState extends State<SleepTrackerApp> {
   final _weather = ValueNotifier<HomeSky>(HomeSky.fallback(DateTime.now()));
   final _routeObserver = WeatherBackdropObserver();
+  final _weatherResolved = ValueNotifier<bool>(false);
+  final _startupReady = ValueNotifier<bool>(false);
+  final _rootBlur = ValueNotifier<bool>(false);
+
+  void _acceptWeather(HomeSky sky) {
+    if (!mounted) return;
+    _weather.value=sky;
+    _weatherResolved.value=true;
+  }
+  void _landscapeReady(HomeSky sky) {
+    if (mounted && _weatherResolved.value && sky==_weather.value) {
+      _startupReady.value=true;
+    }
+  }
 
   @override
   void dispose() {
     _routeObserver.dispose();
     _weather.dispose();
+    _weatherResolved.dispose();
+    _startupReady.dispose();
+    _rootBlur.dispose();
     super.dispose();
   }
 
@@ -66,8 +84,10 @@ class _SleepTrackerAppState extends State<SleepTrackerApp> {
       theme: weatherPageTheme(WeatherGlassPalette.forSky(sky).applyTo(AppTheme.dark)),
       navigatorObservers: [_routeObserver],
       builder: (context, navigator) => HomeSkyScope(
-        weather: _weather,
+        weather: _weather, sharedLandscape:true,
         child: WeatherRouteBackdrop(weather: _weather, active: _routeObserver.active,
+          nightActive:_routeObserver.nightActive, rootBlur:_rootBlur,
+          showLandscape:_weatherResolved,onLandscapeReady:_landscapeReady,
           child: navigator ?? const SizedBox.shrink()),
       ),
       localizationsDelegates: const [
@@ -77,15 +97,19 @@ class _SleepTrackerAppState extends State<SleepTrackerApp> {
       ],
       supportedLocales: const [Locale('ru', 'RU'), Locale('en', 'US')],
       locale: const Locale('ru', 'RU'),
-      home: AppLockGate(child: AppShell(sky: sky, onWeatherChanged: (value) => _weather.value = value)),
+      home: AppLockGate(child: AppShell(sky: sky, onWeatherChanged: _acceptWeather,
+        startupReady:_startupReady,onRootBlurChanged:(value)=>_rootBlur.value=value)),
     )));
   }
 }
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, this.onWeatherChanged, this.sky});
+  const AppShell({super.key, this.onWeatherChanged, this.sky,
+    this.startupReady,this.onRootBlurChanged});
   final ValueChanged<HomeSky>? onWeatherChanged;
   final HomeSky? sky;
+  final ValueListenable<bool>? startupReady;
+  final ValueChanged<bool>? onRootBlurChanged;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -223,12 +247,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       (index) => TickerMode(enabled: index == _index, child: _pages[index] ?? const SizedBox.shrink()),
     );
 
-    return Scaffold(
-      // Preserve the approved root composition; nested pages reveal the
-      // separate shared navigator backdrop instead.
-      backgroundColor: AppTheme.background,
+    final shared=widget.startupReady!=null;
+    final page=Scaffold(
+      // A single backdrop behind the navigator survives route transitions.
+      backgroundColor: shared?Colors.transparent:AppTheme.background,
       extendBody: true,
-      body: DecoratedBox(
+      body: shared ? SafeArea(child:IndexedStack(index:_index,children:pages)) : DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
@@ -264,7 +288,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8), child: NavigationBar(
         backgroundColor: WeatherGlassPalette.of(context).solid.withValues(alpha: .78),
         selectedIndex: _index,
-        onDestinationSelected: (value) => setState(() => _index = value),
+        onDestinationSelected: (value) {
+          setState(() => _index = value);
+          widget.onRootBlurChanged?.call(value!=0);
+        },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Главная'),
           NavigationDestination(icon: Icon(Icons.insights_outlined), label: 'Анализ'),
@@ -275,5 +302,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         ],
       )))),
     );
+    return shared?WeatherStartupCover(ready:widget.startupReady!,child:page):page;
   }
 }

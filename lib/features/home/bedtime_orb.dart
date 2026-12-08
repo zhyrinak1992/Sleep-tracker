@@ -5,10 +5,10 @@ import '../../theme/weather_glass_palette.dart';
 /// The approved golden liquid-glass sphere is real Flutter artwork over
 /// the live landscape, not a second painted background or a screenshot.
 class BedtimeOrb extends StatefulWidget {
-  const BedtimeOrb({super.key, required this.onPressed}) : decorative = false;
-  const BedtimeOrb.decorative({super.key}) : onPressed = null, decorative = true;
+  const BedtimeOrb({super.key, required this.onPressed,this.starting=false}) : decorative = false;
+  const BedtimeOrb.decorative({super.key}) : onPressed = null, decorative = true,starting=false;
   final VoidCallback? onPressed;
-  final bool decorative;
+  final bool decorative,starting;
 
   @override
   State<BedtimeOrb> createState() => _BedtimeOrbState();
@@ -63,8 +63,9 @@ class _BedtimeOrbState extends State<BedtimeOrb>
     final palette = WeatherGlassPalette.of(context);
     final diameter = math.min(widget.decorative ? 146.0 : 168.0, math.max(0.0, constraints.maxWidth - 20));
     final enabled = widget.onPressed != null || widget.decorative;
+    final illuminated=enabled||widget.starting;
     final sphere = SizedBox.square(key: const ValueKey('bedtime-liquid-glass-sphere'), dimension: diameter,
-      child: RepaintBoundary(child: CustomPaint(painter: _LiquidGlassPainter(_motion, palette.accent, enabled))));
+      child: RepaintBoundary(child: CustomPaint(painter: _LiquidGlassPainter(_motion, palette.accent, illuminated))));
     if (widget.decorative) return Center(child: ExcludeSemantics(child: sphere));
     return Center(child: Semantics(
       button: true, enabled: enabled, label: 'Ложусь спать', excludeSemantics: true,
@@ -76,11 +77,14 @@ class _BedtimeOrbState extends State<BedtimeOrb>
         borderRadius: BorderRadius.circular(30),
         child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            sphere,
+            AnimatedScale(key:const ValueKey('bedtime-start-pulse'),
+              scale:widget.starting&&!_reduceMotion?1.13:1,
+              duration:_reduceMotion?Duration.zero:const Duration(milliseconds:260),
+              curve:Curves.easeOutCubic,child:sphere),
             const SizedBox(height: 1),
-            Text('Ложусь спать', textAlign: TextAlign.center,
+            Text(widget.starting?'Начинаем наблюдение…':'Ложусь спать', textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontSize: 18, color: enabled ? const Color(0xFFFFF3DF) : palette.muted.withValues(alpha: .64),
+                fontSize: 18, color: illuminated ? const Color(0xFFFFF3DF) : palette.muted.withValues(alpha: .64),
                 shadows: const [Shadow(color: Color(0xDD23180D), blurRadius: 9, offset: Offset(0,1))])),
           ]),
         ),

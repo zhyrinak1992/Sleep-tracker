@@ -35,6 +35,7 @@ class WeatherCutTransition extends PageTransitionsBuilder {
 /// One navigator-level decorative layer for ordinary nested screens.
 class WeatherBackdropObserver extends NavigatorObserver {
   final active = ValueNotifier<bool>(false);
+  final nightActive = ValueNotifier<bool>(false);
   bool _disposed = false;
   int _revision = 0;
 
@@ -47,49 +48,81 @@ class WeatherBackdropObserver extends NavigatorObserver {
     final revision = ++_revision;
     // Navigator notifications can arrive during a build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_disposed && revision == _revision) active.value = visible;
+      if (!_disposed && revision == _revision) {
+        nightActive.value=topRoute.settings.name==nightObservationRouteName;
+        active.value=visible;
+      }
     });
   }
 
   void dispose() {
     _disposed = true;
     active.dispose();
+    nightActive.dispose();
   }
 }
 
 class WeatherRouteBackdrop extends StatelessWidget {
-  const WeatherRouteBackdrop({super.key, required this.weather, required this.active, required this.child});
+  const WeatherRouteBackdrop({super.key, required this.weather, required this.active,
+    required this.child,this.rootBlur,this.nightActive,this.showLandscape,this.onLandscapeReady});
   final ValueListenable<HomeSky> weather;
   final ValueListenable<bool> active;
+  final ValueListenable<bool>? rootBlur,nightActive,showLandscape;
+  final ValueChanged<HomeSky>? onLandscapeReady;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-    valueListenable: active,
-    child: child,
-    builder: (context, visible, navigator) => Stack(fit: StackFit.expand, children: [
-      const ColoredBox(color: AppTheme.background),
-      if (visible)
-        Positioned.fill(
-          child: IgnorePointer(
-            child: ExcludeSemantics(
-              child: ClipRect(
-                child: ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-                  child: Transform.scale(
-                    scale: 1.035,
-                    child: ValueListenableBuilder<HomeSky>(
-                      valueListenable: weather,
-                      builder: (_, sky, _) => HomeWeatherLandscape(sky: sky),
-                    ),
-                  ),
-                ),
-              ),
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation:Listenable.merge([active,if(rootBlur!=null)rootBlur!,
+      if(nightActive!=null)nightActive!,if(showLandscape!=null)showLandscape!]),
+    child:child,
+    builder:(context,navigator) {
+      final persistent=rootBlur!=null;
+      final visible=(showLandscape?.value??true)&&(persistent||active.value);
+      final blur=!(nightActive?.value??false)&&(active.value||(rootBlur?.value??false));
+      return Stack(fit:StackFit.expand,children:[
+        const ColoredBox(color:AppTheme.background),
+        if(visible) Positioned.fill(child:IgnorePointer(child:ExcludeSemantics(
+          child:ClipRect(child:ImageFiltered(
+            enabled:blur,imageFilter:ui.ImageFilter.blur(sigmaX:5,sigmaY:5),
+            child:Transform.scale(scale:blur?1.035:1,
+              child:ValueListenableBuilder<HomeSky>(valueListenable:weather,
+                builder:(_,sky,_)=>HomeWeatherLandscape(sky:sky,onReady:onLandscapeReady)),
             ),
-          ),
-        ),
-      navigator!,
-    ]),
+          )),
+        ))),
+        navigator!,
+      ]);
+    },
+  );
+}
+
+/// Keep a neutral branded screen until the first weather result AND its
+/// image are ready. The home stays mounted so location permissions and
+/// weather requests can run; it is not shown with an invented weather scene.
+class WeatherStartupCover extends StatelessWidget {
+  const WeatherStartupCover({super.key,required this.ready,required this.child});
+  final ValueListenable<bool> ready;
+  final Widget child;
+  @override
+  Widget build(BuildContext context)=>ValueListenableBuilder<bool>(
+    valueListenable:ready,child:child,builder:(context,visible,content)=>Stack(
+      fit:StackFit.expand,children:[
+        ExcludeSemantics(excluding:!visible,child:IgnorePointer(ignoring:!visible,child:content!)),
+        IgnorePointer(ignoring:visible,child:AnimatedSwitcher(
+          duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:260),
+          child:visible?const SizedBox.expand(key:ValueKey('weather-startup-done')):
+            const ColoredBox(key:ValueKey('weather-startup-cover'),color:AppTheme.background,
+              child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
+                Icon(Icons.nights_stay_rounded,color:Color(0xFFFFDDBF),size:58),
+                SizedBox(height:18),
+                Text('Sleep Tracker',style:TextStyle(color:Color(0xFFFFE6C5),fontSize:24,fontWeight:FontWeight.w300,letterSpacing:1)),
+                SizedBox(height:12),
+                Text('Подготавливаем пейзаж…',style:TextStyle(color:Color(0xFFE0CFC3),fontSize:13)),
+              ]))),
+        )),
+      ],
+    ),
   );
 }
 
@@ -104,18 +137,18 @@ class WeatherImmediateRoute<T> extends MaterialPageRoute<T> {
 }
 
 /// Only opening a brand-new observation gets a cinematic entrance.
-/// The opaque route fades over the home page; ordinary transparent routes
-/// continue to use their existing zero-duration navigation.
+/// The page is opaque to Navigator, but its transparent scaffold exposes
+/// the persistent weather backdrop. Only its foreground content animates.
 class NightObservationRoute<T> extends PageRouteBuilder<T> {
   NightObservationRoute({required WidgetBuilder builder, required bool animate})
     : super(
       settings: const RouteSettings(name: nightObservationRouteName),
       fullscreenDialog: true,
-      transitionDuration: animate ? const Duration(milliseconds:1500) : Duration.zero,
+      transitionDuration: animate ? const Duration(milliseconds:1150) : Duration.zero,
       reverseTransitionDuration: Duration.zero,
+      allowSnapshotting:false,
       pageBuilder: (context, animation, secondaryAnimation) => builder(context),
-      transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-        animate ? FadeTransition(opacity:animation.drive(CurveTween(curve:const Interval(0,.32,curve:Curves.easeOut))),child:child) : child,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) => child,
     );
 }
 
@@ -131,7 +164,7 @@ class NightEntrance extends StatelessWidget {
     if(!enabled || MediaQuery.disableAnimationsOf(context) || route==null) return child;
     final progress=route.drive(CurveTween(curve:Interval(start,end,curve:Curves.easeOutCubic)));
     return FadeTransition(opacity:progress,
-      child:orb ? ScaleTransition(scale:progress.drive(Tween<double>(begin:.88,end:1)),child:child)
-        : SlideTransition(position:progress.drive(Tween<Offset>(begin:const Offset(0,.055),end:Offset.zero)),child:child));
+      child:orb ? ScaleTransition(scale:progress.drive(Tween<double>(begin:.78,end:1)),child:child)
+        : SlideTransition(position:progress.drive(Tween<Offset>(begin:const Offset(0,.10),end:Offset.zero)),child:child));
   }
 }

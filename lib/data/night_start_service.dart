@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -112,8 +113,11 @@ class NightStartService {
       rethrow;
     }
     // Recording already started. Notification failures must not erase the night.
-    try { await notifications.cancelNightReminders(); }
-    catch(error) { debugPrint('Night reminder cancellation failed: ${error.runtimeType}'); }
+    // Cancellation is serialized by NotificationService. Queue it now,
+    // before any later finish/re-schedule, but do not block UI on system I/O.
+    unawaited(notifications.cancelNightReminders().catchError((Object error) {
+      debugPrint('Night reminder cancellation failed: ${error.runtimeType}');
+    }));
     return session;
   }
 }

@@ -29,15 +29,52 @@ void main() {
     await tester.pumpWidget(MaterialApp(navigatorKey:nav,home:const Scaffold(body:Text('Home'))));
     final route=NightObservationRoute<void>(animate:true,builder:(_)=>const Scaffold(body:NightEntrance(
       enabled:true,start:.2,end:.8,child:Text('Night'))));
-    expect(route.transitionDuration,const Duration(milliseconds:1500));
+    expect(route.transitionDuration,const Duration(milliseconds:1150));
     nav.currentState!.push(route);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds:1500));
+    await tester.pump(const Duration(milliseconds:1150));
     await tester.pumpAndSettle();
     expect(find.text('Night'),findsOneWidget);
     nav.currentState!.pop();
     await tester.pumpAndSettle();
     expect(NightObservationRoute<void>(animate:false,builder:(_)=>const SizedBox()).transitionDuration,Duration.zero);
+  });
+
+  testWidgets('startup cover hides the provisional page until landscape is ready',(tester) async {
+    final ready=ValueNotifier(false);
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:WeatherStartupCover(
+      ready:ready,child:const Text('Home')))));
+    expect(find.byKey(const ValueKey('weather-startup-cover')),findsOneWidget);
+    ready.value=true;
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('weather-startup-cover')),findsNothing);
+    expect(find.text('Home'),findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    ready.dispose();
+  });
+
+  testWidgets('persistent backdrop is not recreated when opening night observation',(tester) async {
+    final weather=ValueNotifier(const HomeSky(weather:WeatherAtmosphere.rain,phase:HomeDayPhase.day));
+    final rootBlur=ValueNotifier(false);
+    final observer=WeatherBackdropObserver();
+    final nav=GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(navigatorKey:nav,navigatorObservers:[observer],
+      builder:(context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(disableAnimations:true),
+        child:WeatherRouteBackdrop(weather:weather,active:observer.active,
+          nightActive:observer.nightActive,rootBlur:rootBlur,child:child!)),
+      home:const Scaffold(backgroundColor:Colors.transparent,body:Text('Home'))));
+    await tester.pumpAndSettle();
+    final original=tester.state(find.byType(DaylightLake));
+    nav.currentState!.push(NightObservationRoute<void>(animate:false,
+      builder:(_)=>const Scaffold(backgroundColor:Colors.transparent,body:Text('Night'))));
+    await tester.pumpAndSettle();
+    expect(find.byType(DaylightLake),findsOneWidget);
+    expect(tester.state(find.byType(DaylightLake)),same(original));
+    nav.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(tester.state(find.byType(DaylightLake)),same(original));
+    await tester.pumpWidget(const SizedBox.shrink());
+    weather.dispose();rootBlur.dispose();observer.dispose();
   });
 
   testWidgets('nested pages share current weather; root and special night scene keep their own background', (tester) async {

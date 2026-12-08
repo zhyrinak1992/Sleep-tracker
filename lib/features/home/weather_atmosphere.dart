@@ -62,8 +62,11 @@ class HomeSky {
 /// The same live weather state is visible above the Navigator, including
 /// full-screen observation routes. No second weather request or forced phase.
 class HomeSkyScope extends InheritedNotifier<ValueNotifier<HomeSky>> {
-  const HomeSkyScope({super.key, required ValueNotifier<HomeSky> weather, required super.child})
-    : super(notifier: weather);
+  const HomeSkyScope({super.key, required ValueNotifier<HomeSky> weather, required super.child,
+    this.sharedLandscape=false}) : super(notifier: weather);
+  final bool sharedLandscape;
+  static bool hasSharedLandscape(BuildContext context)=>
+    context.dependOnInheritedWidgetOfExactType<HomeSkyScope>()?.sharedLandscape??false;
 
   static HomeSky of(BuildContext context) =>
     context.dependOnInheritedWidgetOfExactType<HomeSkyScope>()?.notifier?.value

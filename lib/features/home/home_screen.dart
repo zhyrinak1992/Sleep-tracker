@@ -138,11 +138,11 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
   @override
   Widget build(BuildContext context) {
     final elapsed = _now.difference(widget.session.startedAt);
+    final shared=HomeSkyScope.hasSharedLandscape(context);
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: shared?Colors.transparent:AppTheme.background,
       body: Stack(fit: StackFit.expand, children: [
-        // Exactly the same live weather composition as the Home screen.
-        const HomeWeatherLandscape(),
+        if(!shared) const HomeWeatherLandscape(),
         SafeArea(child: Column(children: [
           _reveal(Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
             child: Row(children: [
@@ -249,6 +249,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Timer? _autoStartTimer;
   bool _sleepPromptVisible=false;
   bool _sessionChanging=false;
+  bool _startingNight=false;
 
 
   @override
@@ -460,13 +461,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _sessionChanging=true;
     try {
       if (_open == null) {
-        final session = await NightStartService.instance.startManual();
-        await _refresh();
+        // Give immediate visual feedback while the real microphone starts.
+        // Do not wait for a full diary/analytics reload before navigation.
+        setState(()=>_startingNight=true);
+        final reduceMotion=MediaQuery.disableAnimationsOf(context);
+        final start=NightStartService.instance.startManual();
+        final minimumPulse=reduceMotion?Future<void>.value():Future<void>.delayed(const Duration(milliseconds:260));
+        final session=await start;
+        await minimumPulse;
         if (!mounted) return;
         final completed = await Navigator.of(context).push<bool>(NightObservationRoute(
-          animate:!MediaQuery.disableAnimationsOf(context),
+          animate:!reduceMotion,
           builder: (_) => NightSessionScreen(database: widget.database, session: session),
         ));
+        if(mounted) setState(()=>_startingNight=false);
         await _refresh();
         if (completed == true) {
           await _offerMorningReport(session.id);
@@ -490,6 +498,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
     } finally {
       _sessionChanging=false;
+      if(mounted&&_startingNight) setState(()=>_startingNight=false);
     }
   }
 
@@ -615,7 +624,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           HomeEnvironmentCard(database: widget.database, onWeatherChanged: widget.onWeatherChanged),
           const StorageWarningBanner(),
           if (_open == null)
-            BedtimeOrb(onPressed: _loading ? null : _toggleSession)
+            BedtimeOrb(onPressed: _loading||_startingNight ? null : _toggleSession,starting:_startingNight)
           else
           Container(
             constraints: const BoxConstraints(minHeight: 130),

@@ -23,7 +23,7 @@ class HomeEnvironmentCard extends StatefulWidget {
 class _HomeEnvironmentCardState extends State<HomeEnvironmentCard> with WidgetsBindingObserver {
   final _appearance = AppearanceSettings.instance;
   Timer? _timer;
-  bool _busy = false, _foreground = true;
+  bool _busy = false, _foreground = true, _hasWeatherResult=false;
   Map<HomeMetric, String> _weatherValues = const {}, _healthValues = const {};
   String _weatherStatus = 'Определяем местоположение…';
   String _healthStatus = 'Apple Health: нет доступных данных за сегодня';
@@ -76,7 +76,12 @@ class _HomeEnvironmentCardState extends State<HomeEnvironmentCard> with WidgetsB
   void _noWeather(String reason) {
     if (!mounted) return;
     setState(() { _weatherValues = const {}; _weatherStatus = reason; });
-    widget.onWeatherChanged?.call(HomeSky.fallback(DateTime.now()));
+    // A transient network failure should not replace a real landscape with
+    // an approximate one. Only the initial failed request chooses fallback.
+    if(!_hasWeatherResult) {
+      _hasWeatherResult=true;
+      widget.onWeatherChanged?.call(HomeSky.fallback(DateTime.now()));
+    }
   }
 
   Future<void> _loadWeather() async {
@@ -95,7 +100,7 @@ class _HomeEnvironmentCardState extends State<HomeEnvironmentCard> with WidgetsB
           return;
         }
         final position = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 15)));
+          accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 8)));
         latitude = position.latitude; longitude = position.longitude; source = 'По геолокации iPhone';
       }
       final uri = Uri.https('api.open-meteo.com', '/v1/forecast', {
@@ -105,7 +110,7 @@ class _HomeEnvironmentCardState extends State<HomeEnvironmentCard> with WidgetsB
         'temperature_unit': 'celsius', 'wind_speed_unit': 'ms',
         'timezone': 'auto', 'timeformat': 'unixtime',
       });
-      final response = await http.get(uri).timeout(const Duration(seconds: 20));
+      final response = await http.get(uri).timeout(const Duration(seconds: 10));
       if (response.statusCode != 200) throw const FormatException('Погода недоступна');
       final decoded = jsonDecode(response.body);
       if (decoded is! Map || decoded['current'] is! Map) throw const FormatException('Нет текущей погоды');
@@ -150,6 +155,7 @@ class _HomeEnvironmentCardState extends State<HomeEnvironmentCard> with WidgetsB
         _weatherValues = {for (final entry in vals.entries) if (entry.value != null) entry.key: entry.value!};
         _weatherStatus = '$source · Open-Meteo · ${localTime(measured) ?? 'время UTC'} (местное время)';
       });
+      _hasWeatherResult=true;
       widget.onWeatherChanged?.call(sky);
     } catch (_) { _noWeather('Погодные данные недоступны'); }
   }

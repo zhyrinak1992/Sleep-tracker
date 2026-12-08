@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'moonrise_backdrop.dart';
 import 'weather_atmosphere.dart';
 
@@ -112,17 +113,21 @@ Uint8List winterLakePixels(Uint8List rgba, int width, int height, HomeDayPhase p
   return out;
 }
 
+Uint8List _winterWorker((Uint8List,int,int,HomeDayPhase) data)=>
+  winterLakePixels(data.$1,data.$2,data.$3,data.$4);
+
 /// Shared, unblurred live composition used by Home and night observation.
 /// The optional explicit sky also supports standalone AppShell previews/tests.
 class HomeWeatherLandscape extends StatelessWidget {
-  const HomeWeatherLandscape({super.key, this.sky});
+  const HomeWeatherLandscape({super.key, this.sky,this.onReady});
   final HomeSky? sky;
+  final ValueChanged<HomeSky>? onReady;
 
   @override
   Widget build(BuildContext context) {
     final current = sky ?? HomeSkyScope.of(context);
     return Stack(fit: StackFit.expand, children: [
-      DaylightLake(sky: current),
+      DaylightLake(sky: current,onReady:onReady),
       WeatherAtmosphereLayer(atmosphere: current.weather,
         night: current.phase == HomeDayPhase.night, windy: current.windy),
     ]);
@@ -130,8 +135,9 @@ class HomeWeatherLandscape extends StatelessWidget {
 }
 
 class DaylightLake extends StatefulWidget {
-  const DaylightLake({super.key, required this.sky});
+  const DaylightLake({super.key, required this.sky,this.onReady});
   final HomeSky sky;
+  final ValueChanged<HomeSky>? onReady;
   @override
   State<DaylightLake> createState() => _DaylightLakeState();
 }
@@ -145,7 +151,9 @@ class _DaylightLakeState extends State<DaylightLake>
   ImageInfo? _frame;
   ui.Image? _winter;
   int _winterRevision=0;
-  String? _asset;
+  String? _asset,_frameAsset;
+  HomeSky? _reportedSky;
+  bool _assetFailed=false;
   late final ImageStreamListener _listener = ImageStreamListener(_onImage, onError: _onError);
 
   @override
@@ -160,6 +168,7 @@ class _DaylightLakeState extends State<DaylightLake>
     final asset = lakeAssetForPhase(widget.sky.phase);
     if (_asset == asset) return;
     _asset = asset;
+    _assetFailed=false;
     _invalidateWinter();
     _stream?.removeListener(_listener);
     _stream = AssetImage(asset).resolve(createLocalImageConfiguration(context));
@@ -169,6 +178,7 @@ class _DaylightLakeState extends State<DaylightLake>
     if (!mounted) { info.dispose(); return; }
     final previous = _frame;
     _frame = info;
+    _frameAsset=_asset;
     // Keep the previous handle alive through this frame's old painter.
     if (previous != null) WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
     if (!synchronous) setState(() {});
@@ -189,19 +199,31 @@ class _DaylightLakeState extends State<DaylightLake>
     final image=original.clone();
     try {
       final bytes=await image.toByteData(format:ui.ImageByteFormat.rawRgba);
-      if(bytes==null || !mounted || revision!=_winterRevision) return;
-      final pixels=winterLakePixels(bytes.buffer.asUint8List(bytes.offsetInBytes,bytes.lengthInBytes),image.width,image.height,phase);
+      if(!mounted||revision!=_winterRevision) return;
+      if(bytes==null) throw StateError('Winter source image has no pixels');
+      final pixels=await compute(_winterWorker,(bytes.buffer.asUint8List(bytes.offsetInBytes,bytes.lengthInBytes),image.width,image.height,phase));
+      if(!mounted||revision!=_winterRevision) return;
       ui.decodeImageFromPixels(pixels,image.width,image.height,ui.PixelFormat.rgba8888,(winter) {
         if(!mounted || revision!=_winterRevision) { winter.dispose(); return; }
         setState(() => _winter=winter);
       });
     } catch(error) {
       debugPrint('Winter lake unavailable: ${error.runtimeType}');
+      if(mounted&&revision==_winterRevision) setState(()=>_assetFailed=true);
     } finally { image.dispose(); }
   }
 
   void _onError(Object error, StackTrace? stack) {
     debugPrint('Lake image unavailable: ${error.runtimeType}');
+    if(mounted) setState(()=>_assetFailed=true);
+  }
+
+  void _reportReady(HomeSky sky) {
+    if(widget.onReady==null||_reportedSky==sky) return;
+    _reportedSky=sky;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if(mounted&&widget.sky==sky) widget.onReady?.call(sky);
+    });
   }
   void _sync() {
     if (!_foreground || _still) {
@@ -256,6 +278,8 @@ class _DaylightLakeState extends State<DaylightLake>
       HomeDayPhase.dusk => (.49,.29,.085), HomeDayPhase.night => (.68,.14,.12),
     };
     final image = sky.weather==WeatherAtmosphere.snow ? (_winter ?? _frame?.image) : _frame?.image;
+    if(_assetFailed||(_frameAsset==lakeAssetForPhase(sky.phase)&&_frame!=null&&
+      (sky.weather!=WeatherAtmosphere.snow||_winter!=null))) _reportReady(sky);
     return IgnorePointer(child: ExcludeSemantics(child: RepaintBoundary(
       child: Stack(fit: StackFit.expand, children: [
         const ColoredBox(color: Color(0xFF101832)),
