@@ -55,6 +55,34 @@ void main() {
     ready.dispose();
   });
 
+  testWidgets('launch fills screen including system insets', (tester) async {
+    final ready=ValueNotifier(false);
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    for(final size in [const Size(393,852),const Size(375,667),const Size(852,393)]) {
+      await tester.binding.setSurfaceSize(size);
+      await tester.pumpWidget(MaterialApp(builder:(context,child)=>MediaQuery(
+        data:MediaQuery.of(context).copyWith(
+          padding:const EdgeInsets.only(top:54,bottom:34),disableAnimations:true),
+        child:child!),
+        home:WeatherStartupCover(ready:ready,child:const Scaffold(
+          backgroundColor:Colors.green,body:SafeArea(child:Text('Home'))))));
+      await tester.pump();
+      final cover=find.byKey(const ValueKey('weather-startup-cover'));
+      final artwork=find.byKey(const ValueKey('launch-full-bleed-artwork'));
+      expect(tester.getRect(cover),Offset.zero & size);
+      expect(tester.getRect(artwork),Offset.zero & size);
+      final image=find.descendant(of:artwork,matching:find.byType(Image));
+      expect(image,findsOneWidget);
+      final rect=tester.getRect(image);
+      expect(rect.left,lessThanOrEqualTo(.01));
+      expect(rect.top,lessThanOrEqualTo(.01));
+      expect(rect.right,greaterThanOrEqualTo(size.width-.01));
+      expect(rect.bottom,greaterThanOrEqualTo(size.height-.01));
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+    ready.dispose();
+  });
+
   testWidgets('persistent backdrop is not recreated when opening night observation',(tester) async {
     final weather=ValueNotifier(const HomeSky(weather:WeatherAtmosphere.rain,phase:HomeDayPhase.day));
     final rootBlur=ValueNotifier(false);

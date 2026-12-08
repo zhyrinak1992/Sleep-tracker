@@ -20,7 +20,12 @@ def load_icon():
     with Image.open(SOURCE) as image:
         if image.size != (1024, 1024) or image.mode != "RGB":
             raise ValueError("Expected approved 1024x1024 RGB icon")
-        return image.copy()
+        # Uniform 12% magnification around the original center. The approved
+        # background is already full-bleed; no new outline or aspect distortion.
+        crop_size = 914
+        margin = (1024 - crop_size) // 2
+        return image.crop((margin, margin, margin + crop_size, margin + crop_size)).resize(
+            (1024, 1024), Image.Resampling.LANCZOS)
 
 
 def apply_ios_launch():

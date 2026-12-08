@@ -111,6 +111,11 @@ class WeatherStartupCover extends StatelessWidget {
         ExcludeSemantics(excluding:!visible,child:IgnorePointer(ignoring:!visible,child:content!)),
         IgnorePointer(ignoring:visible,child:AnimatedSwitcher(
           duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:260),
+          // Give both the incoming and outgoing artwork full viewport bounds.
+          layoutBuilder:(current,previous)=>Stack(fit:StackFit.expand,children:[
+            ...previous,
+            if(current!=null) current,
+          ]),
           child:visible?const SizedBox.expand(key:ValueKey('weather-startup-done')):
             const SleepTrackerLaunchArtwork(key:ValueKey('weather-startup-cover')),
         )),
@@ -155,7 +160,8 @@ class _SleepTrackerLaunchArtworkState extends State<SleepTrackerLaunchArtwork>
   @override
   Widget build(BuildContext context)=>ColoredBox(color:AppTheme.background,
     child:Semantics(label:'Sleep Tracker',child:ExcludeSemantics(
-      child:ClipRect(child:FittedBox(fit:BoxFit.cover,alignment:Alignment.center,
+      child:ClipRect(child:FittedBox(key:const ValueKey('launch-full-bleed-artwork'),
+        fit:BoxFit.cover,alignment:Alignment.center,
         child:SizedBox(width:720,height:1520,child:Stack(fit:StackFit.expand,children:[
           Image.asset(SleepTrackerLaunchArtwork.asset,fit:BoxFit.fill,
             errorBuilder:(_,_,_)=>const Center(child:Text('Sleep Tracker',
