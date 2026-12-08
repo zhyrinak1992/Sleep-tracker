@@ -105,7 +105,7 @@ class _HomeEnvironmentCardState extends State<HomeEnvironmentCard> with WidgetsB
       }
       final uri = Uri.https('api.open-meteo.com', '/v1/forecast', {
         'latitude': latitude.toStringAsFixed(5), 'longitude': longitude.toStringAsFixed(5),
-        'current': 'temperature_2m,relative_humidity_2m,weather_code,is_day,pressure_msl,wind_speed_10m',
+        'current': 'temperature_2m,relative_humidity_2m,weather_code,is_day,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
         'daily': 'sunrise,sunset', 'forecast_days': '1',
         'temperature_unit': 'celsius', 'wind_speed_unit': 'ms',
         'timezone': 'auto', 'timeformat': 'unixtime',
@@ -141,7 +141,10 @@ class _HomeEnvironmentCardState extends State<HomeEnvironmentCard> with WidgetsB
       final wind = current['wind_speed_10m'];
       final sky = HomeSky(weather: weather, phase: homeDayPhase(now, sunrise: rise, sunset: set,
         isDay: current['is_day'] == 1 ? true : current['is_day'] == 0 ? false : null),
-        windy: wind is num && wind.isFinite && wind >= 5);
+        windy: wind is num && wind.isFinite && wind >= 5,
+        snowMotion:weather==WeatherAtmosphere.snow?SnowMotion.fromWeather(
+          code:current['weather_code'],wind:wind,direction:current['wind_direction_10m'],
+          gusts:current['wind_gusts_10m']):const SnowMotion());
       if (!mounted) return;
       final vals = <HomeMetric, String?>{
         HomeMetric.temperature: number('temperature_2m', '°C', 1),

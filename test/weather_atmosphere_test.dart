@@ -75,6 +75,24 @@ void main() {
     expect(epochWeatherTime(null), isNull);
   });
 
+  test('snow intensity, wind direction and gusts follow real weather inputs', () {
+    final light=SnowMotion.fromWeather(code:71,wind:0,direction:90);
+    final heavy=SnowMotion.fromWeather(code:75,wind:18,direction:90,gusts:25);
+    final west=SnowMotion.fromWeather(code:75,wind:18,direction:270,gusts:25);
+    expect(heavy.particleCount,greaterThan(light.particleCount));
+    expect(light.drift,0);
+    expect(heavy.drift,lessThan(0));
+    expect(west.drift,greaterThan(0));
+    expect(heavy.gust,7);
+    expect(heavy.haze,greaterThan(light.haze));
+    final unknown=SnowMotion.fromWeather(code:73,wind:double.nan,direction:null,gusts:-1);
+    expect(unknown.windMs,0);
+    expect(unknown.drift,0);
+    expect(unknown.gust,0);
+    expect(HomeSky(weather:WeatherAtmosphere.snow,phase:HomeDayPhase.day,snowMotion:heavy),
+      isNot(HomeSky(weather:WeatherAtmosphere.snow,phase:HomeDayPhase.day,snowMotion:west)));
+  });
+
   test('WMO codes map to weather without inventing unknown values', () {
     expect(weatherAtmosphereForCode(0), WeatherAtmosphere.clear);
     expect(weatherAtmosphereForCode(1), WeatherAtmosphere.cloudy);

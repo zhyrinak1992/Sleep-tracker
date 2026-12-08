@@ -47,16 +47,49 @@ HomeDayPhase homeDayPhase(DateTime now, {DateTime? sunrise, DateTime? sunset, bo
   return h < 6 || h >= 21 ? HomeDayPhase.night : h < 8 ? HomeDayPhase.dawn : h < 18 ? HomeDayPhase.day : HomeDayPhase.dusk;
 }
 
+/// Visual parameters only, not a meteorological blizzard warning.
+double? _weatherNumber(Object? raw) =>
+    raw is num && raw.isFinite && raw >= 0 ? raw.toDouble() : null;
+
+@immutable
+class SnowMotion {
+  const SnowMotion({this.intensity=.45,this.windMs=0,this.drift=0,this.gust=0});
+  final double intensity,windMs,drift,gust;
+
+  factory SnowMotion.fromWeather({Object? code,Object? wind,Object? direction,Object? gusts}) {
+    final intensity=switch(code) {
+      71 => .22, 73 => .55, 75 => .95, 77 => .16, 85 => .48, 86 => .90, _ => .45,
+    };
+    final speed=(_weatherNumber(wind)??0).clamp(0.0,30.0).toDouble();
+    final bearing=_weatherNumber(direction);
+    // Meteorological bearing is where wind comes FROM. The scene uses
+    // an illustrative east/right, west/left projection, not camera azimuth.
+    final drift=bearing!=null&&bearing<=360
+      ? -math.sin(bearing*math.pi/180)*speed : 0.0;
+    final gust=(_weatherNumber(gusts)??speed)-speed;
+    return SnowMotion(intensity:intensity,windMs:speed,drift:drift,
+      gust:gust.clamp(0.0,20.0).toDouble());
+  }
+  int get particleCount => (32+intensity*175).round();
+  double get haze => (intensity*((windMs-6)/18).clamp(0.0,1.0)*.20).toDouble();
+  @override
+  bool operator ==(Object other)=>other is SnowMotion&&other.intensity==intensity&&
+    other.windMs==windMs&&other.drift==drift&&other.gust==gust;
+  @override
+  int get hashCode=>Object.hash(intensity,windMs,drift,gust);
+}
+
 class HomeSky {
-  const HomeSky({required this.weather, required this.phase, this.windy = false});
+  const HomeSky({required this.weather, required this.phase, this.windy = false, this.snowMotion=const SnowMotion()});
   factory HomeSky.fallback(DateTime now) => HomeSky(weather: WeatherAtmosphere.unknown, phase: homeDayPhase(now));
   final WeatherAtmosphere weather;
   final HomeDayPhase phase;
   final bool windy;
+  final SnowMotion snowMotion;
   @override
-  bool operator ==(Object other) => other is HomeSky && other.weather == weather && other.phase == phase && other.windy == windy;
+  bool operator ==(Object other) => other is HomeSky && other.weather == weather && other.phase == phase && other.windy == windy && other.snowMotion == snowMotion;
   @override
-  int get hashCode => Object.hash(weather, phase, windy);
+  int get hashCode => Object.hash(weather, phase, windy, snowMotion);
 }
 
 /// The same live weather state is visible above the Navigator, including
@@ -74,9 +107,10 @@ class HomeSkyScope extends InheritedNotifier<ValueNotifier<HomeSky>> {
 }
 
 class WeatherAtmosphereLayer extends StatefulWidget {
-  const WeatherAtmosphereLayer({super.key, required this.atmosphere, this.night = true, this.windy = false});
+  const WeatherAtmosphereLayer({super.key, required this.atmosphere, this.night = true, this.windy = false, this.snowMotion=const SnowMotion()});
   final WeatherAtmosphere atmosphere;
   final bool night, windy;
+  final SnowMotion snowMotion;
   @override
   State<WeatherAtmosphereLayer> createState() => _WeatherAtmosphereLayerState();
 }
@@ -130,16 +164,17 @@ class _WeatherAtmosphereLayerState extends State<WeatherAtmosphereLayer>
       duration: _still || !_foreground ? Duration.zero : const Duration(seconds: 2),
       layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, if (current != null) current]),
       child: RepaintBoundary(
-        key: ValueKey((widget.atmosphere, widget.night, widget.windy)),
-        child: CustomPaint(painter: _WeatherPainter(widget.atmosphere, _motion, widget.night, widget.windy, !_still && _foreground)),
+        key: ValueKey((widget.atmosphere, widget.night, widget.windy, widget.snowMotion)),
+        child: CustomPaint(painter: _WeatherPainter(widget.atmosphere, _motion, widget.night, widget.windy, !_still && _foreground,widget.snowMotion)),
       ),
     ),
   ));
 }
 
 class _WeatherPainter extends CustomPainter {
-  _WeatherPainter(this.atmosphere, this.motion, this.night, this.windy, this.animate) : super(repaint: motion);
+  _WeatherPainter(this.atmosphere, this.motion, this.night, this.windy, this.animate,this.snowMotion) : super(repaint: motion);
   final bool night, windy, animate;
+  final SnowMotion snowMotion;
   final WeatherAtmosphere atmosphere;
   final Animation<double> motion;
   @override
@@ -176,15 +211,15 @@ class _WeatherPainter extends CustomPainter {
           cloudColor.withValues(alpha: 0)], stops: const [0, .55, 1],
       ).createShader(rect));
     }
-    for (var i = 0; i < (snow ? 105 : rain ? (storm ? 150 : 100) : 0); i++) {
-      final seedX = rng.nextDouble(), seedY = rng.nextDouble(), speed = i % 3 + 1;
-      final y = ((seedY + t * speed * (snow ? 1 : 7)) % 1) * h;
-      final x = ((seedX + (snow ? .023 : .08) * math.sin(t * 2 * math.pi * speed + i)) % 1) * w;
-      final p = Paint()..color = const Color(0xFFDEE5FF).withValues(alpha: snow ? .4 : .22);
-      if (snow) {
-        canvas.drawCircle(Offset(x,y), .6 + rng.nextDouble() * 1.4, p);
-      } else {
-        canvas.drawLine(Offset(x,y), Offset(x-3,y+11+speed*3), p..strokeWidth = .7);
+    if(snow) {
+      _paintSnow(canvas,size,t,night,snowMotion);
+    } else if(rain) {
+      for (var i=0;i<(storm?150:100);i++) {
+        final seedX=rng.nextDouble(),seedY=rng.nextDouble(),speed=i%3+1;
+        final y=((seedY+t*speed*7)%1)*h;
+        final x=((seedX+.08*math.sin(t*2*math.pi*speed+i))%1)*w;
+        canvas.drawLine(Offset(x,y),Offset(x-3,y+11+speed*3),
+          Paint()..color=const Color(0xFFDEE5FF).withValues(alpha:.22)..strokeWidth=.7);
       }
     }
     if (rain || windy) {
@@ -211,5 +246,44 @@ class _WeatherPainter extends CustomPainter {
     }
   }
   @override
-  bool shouldRepaint(covariant _WeatherPainter oldDelegate) => oldDelegate.atmosphere != atmosphere || oldDelegate.motion != motion || oldDelegate.night != night || oldDelegate.windy != windy || oldDelegate.animate != animate;
+  bool shouldRepaint(covariant _WeatherPainter oldDelegate) => oldDelegate.atmosphere != atmosphere || oldDelegate.motion != motion || oldDelegate.night != night || oldDelegate.windy != windy || oldDelegate.animate != animate || oldDelegate.snowMotion != snowMotion;
+}
+
+
+/// Three depth layers. Integer traversal counts keep the 24-second animation
+/// continuous at its loop boundary; wrapped particles are outside the viewport.
+void _paintSnow(Canvas canvas,Size size,double t,bool night,SnowMotion profile) {
+  final rng=math.Random(93258);
+  final w=size.width,h=size.height;
+  final tint=night?const Color(0xFFE2ECFF):const Color(0xFFF9FCFF);
+  final paint=Paint();
+  if(profile.haze>0) {
+    final rect=Offset.zero&size;
+    canvas.drawRect(rect,paint..shader=LinearGradient(
+      begin:Alignment.topCenter,end:Alignment.bottomCenter,
+      colors:[tint.withValues(alpha:profile.haze*.25),tint.withValues(alpha:profile.haze),
+        tint.withValues(alpha:profile.haze*.6)],
+    ).createShader(rect));
+    paint.shader=null;
+  }
+  final total=profile.particleCount;
+  for(var layer=0;layer<3;layer++) {
+    final count=layer==0?(total*.48).round():layer==1?(total*.38).round():(total*.14).round();
+    final depth=const [.48,1.0,1.55][layer];
+    for(var i=0;i<count;i++) {
+      final sx=rng.nextDouble(),sy=rng.nextDouble(),variation=rng.nextDouble(),phase=rng.nextDouble()*2*math.pi;
+      final fall=math.max(1,(depth*(.8+variation*.8+profile.windMs*.08)).round());
+      final sideways=(profile.drift*depth*.24).round();
+      // Gusts give smooth, periodic lateral eddies even with north/south wind.
+      final wobble=(.008+profile.windMs*.0014+profile.gust*.0018)*depth;
+      final x=((sx+t*sideways+wobble*math.sin(t*2*math.pi*(layer+1)+phase))%1)*(w+36)-18;
+      final y=((sy+t*fall+.012*math.sin(t*2*math.pi+phase))%1)*(h+36)-18;
+      final radius=(.48+variation*.9)*depth;
+      final alpha=(night ? .60 : .72)*(layer==0 ? .50 : layer==1 ? .76 : 1.0)*(.55+variation*.45);
+      paint.color=tint.withValues(alpha:alpha);
+      paint.maskFilter=layer==2?const MaskFilter.blur(BlurStyle.normal,1.3):null;
+      canvas.drawOval(Rect.fromCenter(center:Offset(x,y),
+        width:radius*2*(1+profile.windMs*.012),height:radius*2),paint);
+    }
+  }
 }

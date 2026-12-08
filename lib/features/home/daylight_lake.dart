@@ -129,7 +129,7 @@ class HomeWeatherLandscape extends StatelessWidget {
     return Stack(fit: StackFit.expand, children: [
       DaylightLake(sky: current,onReady:onReady),
       WeatherAtmosphereLayer(atmosphere: current.weather,
-        night: current.phase == HomeDayPhase.night, windy: current.windy),
+        night: current.phase == HomeDayPhase.night, windy: current.windy,snowMotion:current.snowMotion),
     ]);
   }
 }
