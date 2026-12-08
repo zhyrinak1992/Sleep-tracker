@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'night_auto_settings.dart';
+import 'sleep_database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_local_timezone/flutter_local_timezone.dart';
@@ -13,9 +16,20 @@ class NotificationService {
   static const String _sleepStartPayload = 'sleep_start_offer';
   static const int _deferredSleepOfferId = 5099;
   final ValueNotifier<bool> sleepStartRequested = ValueNotifier<bool>(false);
+  String? sleepStartAction;
+  bool _answerPending=false;
+  Future<void> _nightQueue=Future.value();
 
   void _handleNotificationResponse(NotificationResponse response) {
     if (response.payload == _sleepStartPayload) {
+      if(response.actionId=='night_later') {
+        _answerPending=true;
+        unawaited(deferSleepStart().catchError((Object error) {
+          debugPrint('Night answer could not be saved: ${error.runtimeType}');
+        }).whenComplete(()=>_answerPending=false));
+        return;
+      }
+      sleepStartAction=response.actionId;
       sleepStartRequested.value = true;
     }
   }
@@ -25,9 +39,13 @@ class NotificationService {
     tzdata.initializeTimeZones();
     final zoneName = LocalTimezone.getTimeZoneName();
     tz.setLocalLocation(tz.getLocation(zoneName));
-    const settings = InitializationSettings(
-      iOS: DarwinInitializationSettings(requestAlertPermission: true, requestBadgePermission: true, requestSoundPermission: true),
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+    final settings = InitializationSettings(
+      iOS: DarwinInitializationSettings(requestAlertPermission: true, requestBadgePermission: true, requestSoundPermission: true,
+        notificationCategories:[DarwinNotificationCategory('night_offer_v2',actions:[
+          DarwinNotificationAction.plain('night_start','Начать наблюдение',options:{DarwinNotificationActionOption.foreground}),
+          DarwinNotificationAction.plain('night_later','Я ещё не сплю',options:{DarwinNotificationActionOption.foreground}),
+        ])]),
+      android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
     );
     await _plugin.initialize(
       settings,
@@ -39,7 +57,12 @@ class NotificationService {
     final launchResponse = launchDetails?.notificationResponse;
     if (launchDetails?.didNotificationLaunchApp == true &&
         launchResponse?.payload == _sleepStartPayload) {
-      sleepStartRequested.value = true;
+      if(launchResponse?.actionId=='night_later') {
+        await resetNightAnswers();
+      } else {
+        sleepStartAction=launchResponse?.actionId;
+        sleepStartRequested.value=true;
+      }
     }
     _ready = true;
   }
@@ -84,105 +107,80 @@ class NotificationService {
     );
   }
 
-  // Three rolling days keep 42 night reminders below iOS's pending
-  // local-notification limit while leaving room for other app notifications.
-  static const int _nightReminderBaseId = 5000;
-  static const int _nightReminderDays = 3;
-  static const List<(int, int)> _nightReminderTimes = [
-    (23, 55), (0, 0), (0, 30), (1, 0), (1, 30), (2, 0), (2, 30),
-    (3, 0), (3, 30), (4, 0), (4, 30), (5, 0), (5, 30), (6, 0),
-  ];
+  static bool hasPendingNightReminderIds(Iterable<int> ids)=>ids.any((id)=>
+    isConfiguredNightReminderId(id)||id==5099||(id>=5000&&id<5060));
 
-  static int _nightReminderId(int dayOffset, int slotIndex) =>
-      _nightReminderBaseId + dayOffset * 20 + slotIndex;
+  Future<void> _serializeNight(Future<void> Function() work) {
+    final next=_nightQueue.then((_)=>work());
+    _nightQueue=next.catchError((Object error) {
+      debugPrint('Night schedule update failed: ${error.runtimeType}');
+    });
+    return next;
+  }
 
-  /// A partial queue is intentional: the user may have skipped one attempt or
-  /// deferred it. Rebuilding it on every app resume would silently undo that
-  /// choice. Refill only after the current rolling queue has fully expired.
-  static bool hasPendingNightReminderIds(Iterable<int> ids) => ids.any(
-    (id) => id == _deferredSleepOfferId ||
-        (id >= _nightReminderBaseId &&
-            id < _nightReminderBaseId + _nightReminderDays * 20),
-  );
-
-  Future<void> scheduleNightReminders() async {
-    await initialize();
-    final pending = await _plugin.pendingNotificationRequests();
-    if (hasPendingNightReminderIds(pending.map((request) => request.id))) {
-      return;
+  Future<void> resetNightAnswers() async {
+    final p=await SharedPreferences.getInstance();
+    if(!await p.setInt('night_last_answer_ms',DateTime.now().millisecondsSinceEpoch)) {
+      throw StateError('Не удалось сохранить ответ.');
     }
-    await cancelNightReminders();
-    final now = tz.TZDateTime.now(tz.local);
-    for (var dayOffset = 0; dayOffset < _nightReminderDays; dayOffset++) {
-      final day = tz.TZDateTime(tz.local, now.year, now.month, now.day + dayOffset);
-      for (var slotIndex = 0; slotIndex < _nightReminderTimes.length; slotIndex++) {
-        final time = _nightReminderTimes[slotIndex];
-        final scheduled = tz.TZDateTime(tz.local, day.year, day.month, day.day, time.$1, time.$2);
-        if (!scheduled.isAfter(now)) continue;
-        final isPreSleep = slotIndex == 0;
-        await _plugin.zonedSchedule(
-          _nightReminderId(dayOffset, slotIndex),
-          isPreSleep ? 'Проверка перед сном' : 'Ночное наблюдение не начато',
-          isPreSleep
-              ? 'Вы уже ложитесь спать? Откройте приложение, чтобы начать ночное наблюдение.'
-              : 'Если вы уже спите, откройте Sleep Tracker и запустите запись звуковых событий.',
-          scheduled,
+  }
+
+  Future<void> deferSleepStart() => resetNightAnswers();
+
+  Future<int> unansweredNightOffers(DateTime now,NightAutoSettings settings) async {
+    if(_answerPending||sleepStartRequested.value) return 0;
+    final p=await SharedPreferences.getInstance();
+    final reset=p.getInt('night_last_answer_ms');
+    final active=await _plugin.getActiveNotifications();
+    if(_answerPending||sleepStartRequested.value) return 0;
+    final latest=p.getInt('night_last_answer_ms');
+    final resetMs=latest??reset;
+    final ids=active.map((item)=>item.id).whereType<int>().toSet();
+    return settings.unanswered(now,deliveredIds:ids,
+      resetAt:resetMs==null?null:DateTime.fromMillisecondsSinceEpoch(resetMs));
+  }
+
+  Future<void> scheduleNightReminders()=>_serializeNight(_scheduleConfigured);
+  Future<void> rebuildNightReminders()=>_serializeNight(() async {
+    await initialize();
+    await _cancelConfigured();
+    await _scheduleConfigured();
+  });
+  Future<void> _scheduleConfigured() async {
+    await initialize();
+    final db=SleepDatabase.instance;
+    if(await db.getOpenSession()!=null) return;
+    final p=await SharedPreferences.getInstance();
+    final config=NightAutoSettings.load(p);
+    final now=DateTime.now();
+    final sessions=await db.getSessions(limit:1);
+    final latest=sessions.isEmpty?null:sessions.first;
+    var pending=await _plugin.pendingNotificationRequests();
+    // Migrate old fixed-hour reminders only, without touching report/trash/audio notifications.
+    final legacy=pending.where((r)=>r.id==5099||(r.id>=5000&&r.id<5060)||(r.id>=4200&&r.id<=4213));
+    for(final r in legacy) {await _plugin.cancel(r.id);}
+    pending=await _plugin.pendingNotificationRequests();
+    final existing=pending.map((r)=>r.id).toSet();
+    var available=48-pending.length;
+    final today=config.startFor(now);
+    for(var day=0;day<4 && available>0;day++) {
+      final start=DateTime(today.year,today.month,today.day+day,config.firstMinute~/60,config.firstMinute%60);
+      if((latest?.startedAt!=null&&!latest!.startedAt.isBefore(start)) ||
+          (latest?.endedAt!=null&&!latest!.endedAt!.isBefore(start))) continue;
+      for(final at in config.slots(start)) {
+        if(available<=0) break;
+        if(!at.isAfter(now)||existing.contains(nightReminderId(at))) continue;
+        if(await db.getOpenSession()!=null) return;
+        await _plugin.zonedSchedule(nightReminderId(at),
+          'Начинаем ночное наблюдение?',
+          'Ты уже ложишься спать? Начни наблюдение или отметь, что ещё не спишь.',
+          tz.TZDateTime.from(at,tz.local),
           const NotificationDetails(
-            iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
-            android: AndroidNotificationDetails('sleep_night', 'Ночное наблюдение', importance: Importance.defaultImportance, priority: Priority.defaultPriority),
-          ),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: _sleepStartPayload,
-        );
-      }
-    }
-  }
-
-
-  /// Повторное предложение начать ночное наблюдение после выбора «Отложить».
-  /// Отсрочка действует 30 минут; открытие уведомления передаёт управление
-  /// приложению, где пользователь подтверждает запуск.
-  Future<void> deferSleepStart() async {
-    await initialize();
-    final prefs=await SharedPreferences.getInstance();
-    await prefs.setInt('night_auto_defer_until',DateTime.now().add(const Duration(minutes:30)).millisecondsSinceEpoch);
-    // Replace the next half-hourly reminder with one clear deferred offer.
-    await cancelNextMidnightAttempt();
-    await _plugin.cancel(_deferredSleepOfferId);
-    final scheduled = tz.TZDateTime.now(tz.local).add(const Duration(minutes: 30));
-    await _plugin.zonedSchedule(
-      _deferredSleepOfferId,
-      'Ночное наблюдение отложено',
-      'Готовы начать наблюдение за сном? Откройте Sleep Tracker.',
-      scheduled,
-      const NotificationDetails(
-        iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
-        android: AndroidNotificationDetails(
-          'sleep_night',
-          'Ночное наблюдение',
-          importance: Importance.defaultImportance,
-          priority: Priority.defaultPriority,
-        ),
-      ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      payload: _sleepStartPayload,
-    );
-  }
-
-  Future<void> cancelNextMidnightAttempt() async {
-    await initialize();
-    final now = tz.TZDateTime.now(tz.local);
-    // Cancel one upcoming 00:00–06:00 half-hour slot only. All other
-    // reminders, including the following night's series, remain scheduled.
-    for (var dayOffset = 0; dayOffset < _nightReminderDays; dayOffset++) {
-      final day = tz.TZDateTime(tz.local, now.year, now.month, now.day + dayOffset);
-      for (var slotIndex = 1; slotIndex < _nightReminderTimes.length; slotIndex++) {
-        final time = _nightReminderTimes[slotIndex];
-        final scheduled = tz.TZDateTime(tz.local, day.year, day.month, day.day, time.$1, time.$2);
-        if (scheduled.isAfter(now)) {
-          await _plugin.cancel(_nightReminderId(dayOffset, slotIndex));
-          return;
-        }
+            iOS:DarwinNotificationDetails(presentAlert:true,presentSound:true,categoryIdentifier:'night_offer_v2'),
+            android:AndroidNotificationDetails('sleep_night','Ночное наблюдение',importance:Importance.defaultImportance,
+              priority:Priority.defaultPriority)),
+          androidScheduleMode:AndroidScheduleMode.inexactAllowWhileIdle,payload:_sleepStartPayload);
+        available--;
       }
     }
   }
@@ -236,19 +234,18 @@ class NotificationService {
     }
     await _plugin.zonedSchedule(notificationId, 'Скоро очистка корзины', 'Через 24 часа одна или несколько ночей будут удалены из корзины окончательно.', tz.TZDateTime.from(reminderAt, tz.local), details, androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle);
   }
-  Future<void> cancelNightReminders() async {
-    await _plugin.cancel(_deferredSleepOfferId);
-    // Remove legacy repeating IDs from previous app versions.
-    for (var id = 4200; id <= 4213; id++) {
-      await _plugin.cancel(id);
-    }
-    // Remove date-specific IDs in the rolling three-day window.
-    for (var id = _nightReminderBaseId;
-        id < _nightReminderBaseId + _nightReminderDays * 20;
-        id++) {
-      await _plugin.cancel(id);
+  Future<void> cancelNightReminders()=>_serializeNight(() async {
+    await initialize();
+    await _cancelConfigured();
+  });
+  Future<void> _cancelConfigured() async {
+    final pending=await _plugin.pendingNotificationRequests();
+    final active=await _plugin.getActiveNotifications();
+    final ids={...pending.map((r)=>r.id),...active.map((r)=>r.id).whereType<int>()};
+    for(final id in ids) {
+      if(isConfiguredNightReminderId(id)||id==5099||(id>=5000&&id<5060)||(id>=4200&&id<=4213)) {
+        await _plugin.cancel(id);
+      }
     }
   }
-
-
 }

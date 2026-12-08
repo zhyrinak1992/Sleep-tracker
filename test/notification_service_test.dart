@@ -3,6 +3,9 @@ import 'package:sleep_tracker/data/notification_service.dart';
 
 void main() {
   group('NotificationService.hasPendingNightReminderIds', () {
+    test('recognizes configured timestamp ids', () {
+      expect(NotificationService.hasPendingNightReminderIds([1029940000]),isTrue);
+    });
     test('preserves a partially consumed rolling night-reminder queue', () {
       expect(
         NotificationService.hasPendingNightReminderIds([5001, 5020, 5043]),

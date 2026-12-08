@@ -284,8 +284,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _showSleepStartPrompt() async {
     if (!mounted || _sleepPromptVisible || !NotificationService.instance.sleepStartRequested.value) return;
+    final action=NotificationService.instance.sleepStartAction;
     NotificationService.instance.sleepStartRequested.value = false;
-    if (_open != null) return;
+    if (await widget.database.getOpenSession()!=null || !mounted) return;
+    if(action=='night_start') {
+      await NightStartService.instance.startManual().then<void>((_)=>_refresh()).catchError((Object error) {
+        if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось начать наблюдение: $error')));
+      });
+      return;
+    }
 
     _sleepPromptVisible=true;
     final choice = await showDialog<String>(
@@ -312,12 +319,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     _sleepPromptVisible=false;
     if (choice == 'start') {
-      await _toggleSession();
+      if(await widget.database.getOpenSession()==null && mounted) await _toggleSession();
     } else if (choice == 'later') {
       await NotificationService.instance.deferSleepStart();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Напомним ещё раз через 30 минут.')),
+          const SnackBar(content: Text('Ответ сохранён. Следующее уведомление придёт по графику.')),
         );
       }
     }
