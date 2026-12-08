@@ -1,28 +1,30 @@
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import '../theme/weather_glass_palette.dart';
+import 'night_glass_style.dart';
 
-/// Warm glass shared by the night route and its completion/confirmation dialogs.
+/// Use the same glass as the approved Latest Night and shared SectionCard.
+/// No independent brown tint or warm opaque shadow on the night screen.
 class SleepGlowPanel extends StatelessWidget {
   const SleepGlowPanel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.dialog = false});
   final Widget child;
   final EdgeInsets padding;
   final bool dialog;
+
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(borderRadius: BorderRadius.circular(26),boxShadow: [
-      BoxShadow(color: const Color(0xFFFFB54D).withValues(alpha: dialog ? .24 : .09), blurRadius: 18),
-    ]),
-    child: ClipRRect(borderRadius: BorderRadius.circular(26),child: BackdropFilter(
-      filter: ui.ImageFilter.blur(sigmaX: 9,sigmaY: 9),
-      child: Container(padding: padding,decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: LinearGradient(begin: Alignment.topLeft,end: Alignment.bottomRight,
-          colors: dialog ? const [Color(0xF06A5044),Color(0xF03C302E),Color(0xF05B4233)]
-            : const [Color(0xB960493F),Color(0xBC3D3034),Color(0xB9503A32)]),
-        border: Border.all(color: const Color(0xC8FFE0A6))),
-        child: child),
-    )),
-  );
+  Widget build(BuildContext context) {
+    final palette=WeatherGlassPalette.of(context);
+    final radius=BorderRadius.circular(26);
+    final decoration=dialog
+      ? BoxDecoration(borderRadius:radius,gradient:palette.opaqueGradient,
+          border:Border.all(color:palette.border))
+      : NightGlassStyle.decoration(radius,context:context);
+    final surface=Container(key:const ValueKey('sleep-glow-surface'),
+      padding:padding,decoration:decoration,child:child);
+    // The modal keeps the common opaque dialog treatment for readability.
+    if(dialog) return surface;
+    return ClipRRect(borderRadius:radius,child:BackdropFilter(
+      filter:NightGlassStyle.filter,child:surface));
+  }
 }
 
 class SleepGlowButton extends StatelessWidget {
@@ -36,24 +38,23 @@ class SleepGlowButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
     final radius = BorderRadius.circular(28);
-    final foreground = primary ? const Color(0xFF392313) : const Color(0xFFFFE6C5);
-    return DecoratedBox(decoration: BoxDecoration(borderRadius: radius,
-      gradient: LinearGradient(begin: Alignment.topCenter,end: Alignment.bottomCenter,
-        colors: !enabled ? const [Color(0x665F534D),Color(0x665F534D)]
-          : primary ? const [Color(0xFFFFF3D0),Color(0xFFFFD998),Color(0xFFF4AE52),Color(0xFFFFE4A5)]
-          : const [Color(0x665D483B),Color(0x66403530),Color(0x886E4D36)]),
-      border: Border.all(color: enabled ? const Color(0xFFFFDEA1) : const Color(0x669B8878)),
-      boxShadow: enabled && primary ? const [BoxShadow(color:Color(0x88FFB54D),blurRadius:12,spreadRadius:1)] : null),
+    final palette=WeatherGlassPalette.of(context);
+    final foreground=enabled?palette.accent:palette.muted.withValues(alpha:.42);
+    return DecoratedBox(key:const ValueKey('sleep-glow-button-surface'),
+      decoration:BoxDecoration(borderRadius:radius,
+      gradient:!enabled?palette.insetGradient:primary?palette.buttonGradient:palette.insetGradient,
+      border:Border.all(color:enabled?palette.border:palette.border.withValues(alpha:.25)),
+      boxShadow:enabled&&primary?[BoxShadow(color:palette.accent.withValues(alpha:.12),blurRadius:10)]:null),
       child: Material(type: MaterialType.transparency, child: InkWell(
         borderRadius: radius,onTap: onPressed,
         child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48),child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14,vertical: 11),
           child: Row(mainAxisAlignment: MainAxisAlignment.center,children: [
-            Icon(icon,size:22,color:enabled ? foreground : const Color(0xFFB5A597)),
+            Icon(icon,size:22,color:foreground),
             const SizedBox(width: 9),
             Flexible(child: Text(label,textAlign:TextAlign.center,
               style: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize:15,
-                color:enabled ? foreground : const Color(0xFFB5A597),fontWeight:FontWeight.w600))),
+                color:foreground,fontWeight:FontWeight.w600))),
           ]),
         )),
       )),

@@ -150,10 +150,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
   final List<Widget?> _pages = List<Widget?>.filled(6, null);
   Timer? _cleanupTimer;
   late final AnimationController _homeForeground=AnimationController(vsync:this,
-    duration:const Duration(milliseconds:340),value:1);
+    duration:const Duration(milliseconds:520),value:1);
+  Offset? _nightWaveOrigin;
 
-  Future<void> _hideHomeForNight() async {
+  Future<void> _hideHomeForNight(Offset? origin) async {
     if(!mounted||widget.startupReady==null) return;
+    setState(()=>_nightWaveOrigin=origin);
     if(MediaQuery.disableAnimationsOf(context)) {
       _homeForeground.value=0;
     } else {
@@ -163,6 +165,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
 
   void _restoreHomeAfterNight() {
     if(!mounted) return;
+    setState(()=>_nightWaveOrigin=null);
     if(MediaQuery.disableAnimationsOf(context)) {
       _homeForeground.value=1;
     } else {
@@ -345,6 +348,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
       )))),
     );
     return shared?WeatherStartupCover(ready:widget.startupReady!,
-      child:NightForegroundGate(visibility:_homeForeground,child:page)):page;
+      child:NightForegroundGate(visibility:_homeForeground,waveOrigin:_nightWaveOrigin,child:page)):page;
   }
 }

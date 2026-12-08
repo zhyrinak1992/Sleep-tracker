@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
@@ -208,15 +209,58 @@ class WeatherImmediateRoute<T> extends MaterialPageRoute<T> {
 
 /// Fade the entire outgoing foreground, never the persistent weather layer.
 class NightForegroundGate extends StatelessWidget {
-  const NightForegroundGate({super.key,required this.visibility,required this.child});
+  const NightForegroundGate({super.key,required this.visibility,required this.child,this.waveOrigin});
   final Animation<double> visibility;
+  final Offset? waveOrigin;
   final Widget child;
   @override
   Widget build(BuildContext context)=>AnimatedBuilder(animation:visibility,child:child,
     builder:(_,content)=>IgnorePointer(ignoring:visibility.value<1,
       child:ExcludeSemantics(excluding:visibility.value<1,
-        child:FadeTransition(key:const ValueKey('night-outgoing-foreground'),
-          opacity:visibility.drive(CurveTween(curve:Curves.easeInOutCubic)),child:content))));
+        child:Stack(fit:StackFit.expand,children:[
+          FadeTransition(key:const ValueKey('night-outgoing-foreground'),
+            opacity:visibility.drive(CurveTween(curve:Curves.easeInOutCubic)),child:content),
+          if(waveOrigin!=null&&visibility.status==AnimationStatus.reverse&&
+            !MediaQuery.disableAnimationsOf(context))
+            Positioned.fill(child:IgnorePointer(child:RepaintBoundary(child:CustomPaint(
+              key:const ValueKey('night-golden-wave'),
+              painter:_NightGoldenWave(visibility,waveOrigin!))))),
+        ]))));
+}
+
+/// Two soft rings and a few deterministic sparks, painted above the outgoing
+/// page only. Nothing moves the actual background or draws a second page.
+class _NightGoldenWave extends CustomPainter {
+  _NightGoldenWave(this.visibility,this.origin):super(repaint:visibility);
+  final Animation<double> visibility;
+  final Offset origin;
+  @override
+  void paint(Canvas canvas,Size size) {
+    final t=(1-visibility.value).clamp(0.0,1.0).toDouble();
+    if(t<=0||t>=1||size.isEmpty) return;
+    final center=Offset(size.width*origin.dx,size.height*origin.dy);
+    final reach=math.sqrt(size.width*size.width+size.height*size.height);
+    final travel=Curves.easeOutCubic.transform(t);
+    final opacity=math.sin(math.pi*t)*.34;
+    for(var i=0;i<2;i++) {
+      final r=55+reach*travel*(i==0 ? .58 : .42);
+      final alpha=opacity*(i==0?1.0:.54);
+      canvas.drawCircle(center,r,Paint()..style=PaintingStyle.stroke..strokeWidth=5
+        ..color=const Color(0xFFFFC56B).withValues(alpha:alpha)
+        ..maskFilter=const MaskFilter.blur(BlurStyle.normal,7));
+      canvas.drawCircle(center,r,Paint()..style=PaintingStyle.stroke..strokeWidth=1.1
+        ..color=const Color(0xFFFFE4A8).withValues(alpha:alpha));
+    }
+    for(var i=0;i<16;i++) {
+      final angle=i*2.399963;
+      final r=58+reach*travel*(.21+(i%4)*.06);
+      final p=center+Offset(math.cos(angle)*r,math.sin(angle)*r);
+      canvas.drawCircle(p,i%4==0?1.8:1.0,Paint()
+        ..color=const Color(0xFFFFE4A8).withValues(alpha:opacity*.85));
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _NightGoldenWave old)=>old.visibility!=visibility||old.origin!=origin;
 }
 
 /// Zero-duration navigator swap: the previous page is offstage immediately.
@@ -245,7 +289,7 @@ class _NightEntranceScope extends InheritedWidget {
 
 class NightEntranceSequence extends StatefulWidget {
   const NightEntranceSequence({super.key,required this.animate,required this.child});
-  static const duration=Duration(milliseconds:1450);
+  static const duration=Duration(milliseconds:1550);
   final bool animate;
   final Widget child;
   @override
@@ -296,7 +340,10 @@ class NightEntrance extends StatelessWidget {
     final progress=animation.drive(CurveTween(curve:Interval(start,end,curve:Curves.easeOutCubic)));
     // No translation into adjacent panels: each element stays inside its
     // own layout rectangle. The golden sphere and cards gently grow in place.
-    return FadeTransition(opacity:progress,
-      child:ScaleTransition(scale:progress.drive(Tween<double>(begin:orb ? .78 : .96,end:1)),child:child));
+    final scaled=ScaleTransition(scale:progress.drive(Tween<double>(begin:orb ? .80 : .97,end:1)),child:child);
+    return FadeTransition(opacity:progress,child:orb
+      ? ClipRect(child:SlideTransition(position:progress.drive(
+          Tween<Offset>(begin:const Offset(0,.08),end:Offset.zero)),child:scaled))
+      : scaled);
   }
 }

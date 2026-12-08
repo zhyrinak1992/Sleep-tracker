@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sleep_tracker/features/home/bedtime_orb.dart';
 import 'package:sleep_tracker/widgets/sleep_glow.dart';
+import 'package:sleep_tracker/widgets/night_glass_style.dart';
+import 'package:sleep_tracker/theme/weather_glass_palette.dart';
+import 'package:sleep_tracker/theme/app_theme.dart';
 
 void main() {
   testWidgets('decorative night sphere has no start action or label', (tester) async {
@@ -15,7 +18,7 @@ void main() {
     expect(find.text('Ложусь спать'),findsNothing);
     expect(tester.takeException(),isNull);
   });
-  testWidgets('gold and glass buttons retain enabled and disabled behavior',(tester) async {
+  testWidgets('glass buttons retain enabled and disabled behavior',(tester) async {
     var count=0;
     await tester.pumpWidget(MaterialApp(home:Scaffold(body:Column(children:[
       SleepGlowButton(label:'Пауза аудио',icon:Icons.pause,onPressed:()=>count++),
@@ -26,6 +29,32 @@ void main() {
     expect(count,1);
     expect(tester.takeException(),isNull);
   });
+  testWidgets('night cards and buttons share the app glass for every palette',(tester) async {
+    for(final palette in [WeatherGlassPalette.night,WeatherGlassPalette.day,
+      WeatherGlassPalette.dawn,WeatherGlassPalette.dusk]) {
+      await tester.pumpWidget(MaterialApp(theme:palette.applyTo(AppTheme.dark),
+        home:Scaffold(body:Column(children:[
+          const SleepGlowPanel(child:Text('Timer')),
+          SleepGlowButton(label:'Pause',icon:Icons.pause,onPressed:(){}),
+          SleepGlowButton(label:'Finish',icon:Icons.flag_outlined,primary:false,onPressed:(){}),
+        ]))));
+      final surface=tester.widget<Container>(find.byKey(const ValueKey('sleep-glow-surface')));
+      final decoration=surface.decoration! as BoxDecoration;
+      expect(decoration.gradient,palette.gradient);
+      expect(decoration.border,Border.all(color:palette.border));
+      expect(decoration.boxShadow,isNull);
+      final filter=tester.widget<BackdropFilter>(find.descendant(
+        of:find.byType(SleepGlowPanel),matching:find.byType(BackdropFilter)));
+      expect(filter.filter.toString(),NightGlassStyle.filter.toString());
+      final buttons=tester.widgetList<DecoratedBox>(find.byKey(const ValueKey('sleep-glow-button-surface'))).toList();
+      expect((buttons[0].decoration as BoxDecoration).gradient,palette.buttonGradient);
+      expect((buttons[1].decoration as BoxDecoration).gradient,palette.insetGradient);
+      for(final button in buttons) {
+        expect(((button.decoration as BoxDecoration).gradient! as LinearGradient).colors.every((c)=>c.a<1),isTrue);
+      }
+    }
+  });
+
   testWidgets('completion dialog supports both choices and small screens',(tester) async {
     bool? choice;
     await tester.binding.setSurfaceSize(const Size(320,568));

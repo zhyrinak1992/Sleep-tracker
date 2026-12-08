@@ -26,14 +26,17 @@ void main() {
 
   testWidgets('night swap never paints two page foregrounds, entrance is independent', (tester) async {
     final nav=GlobalKey<NavigatorState>();
-    final homeVisibility=AnimationController(vsync:tester,duration:const Duration(milliseconds:340),value:1);
+    final homeVisibility=AnimationController(vsync:tester,duration:const Duration(milliseconds:520),value:1);
     await tester.pumpWidget(MaterialApp(navigatorKey:nav,
-      home:NightForegroundGate(visibility:homeVisibility,child:const Scaffold(
+      home:NightForegroundGate(visibility:homeVisibility,waveOrigin:const Offset(.5,.4),child:const Scaffold(
         body:Text('Home'),bottomNavigationBar:Text('Navigation')))));
     homeVisibility.reverse();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds:340));
+    await tester.pump(const Duration(milliseconds:260));
+    expect(find.byKey(const ValueKey('night-golden-wave')),findsOneWidget);
+    await tester.pump(const Duration(milliseconds:260));
     expect(homeVisibility.value,0);
+    expect(find.byKey(const ValueKey('night-golden-wave')),findsNothing);
     final outgoing=tester.widget<FadeTransition>(find.byKey(const ValueKey('night-outgoing-foreground')));
     expect(outgoing.opacity.value,0);
     final route=NightObservationRoute<void>(animate:true,builder:(_)=>const Scaffold(
@@ -47,12 +50,12 @@ void main() {
     expect(find.text('Navigation'),findsNothing);
     final fade=find.descendant(of:find.byType(NightEntrance),matching:find.byType(FadeTransition));
     expect(tester.widget<FadeTransition>(fade).opacity.value,0);
-    await tester.pump(const Duration(milliseconds:725));
+    await tester.pump(const Duration(milliseconds:775));
     final midpoint=tester.widget<FadeTransition>(fade).opacity.value;
     expect(midpoint,greaterThan(0));
     expect(midpoint,lessThan(1));
     expect(find.text('Home'),findsNothing);
-    await tester.pump(const Duration(milliseconds:725));
+    await tester.pump(const Duration(milliseconds:775));
     await tester.pumpAndSettle();
     expect(tester.widget<FadeTransition>(fade).opacity.value,1);
     nav.currentState!.pop();

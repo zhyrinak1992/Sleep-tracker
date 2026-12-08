@@ -151,9 +151,9 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
               Expanded(child: Text('Ночное наблюдение',textAlign:TextAlign.center,
                 style:Theme.of(context).textTheme.titleLarge?.copyWith(color:const Color(0xFFFFF3DF),fontSize:23))),
               const SizedBox(width:48),
-            ])),.12,.52),
+            ])),.19,.55),
           Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(20, 2, 20, 14),children: [
-            _reveal(const BedtimeOrb.decorative(),.04,.55,orb:true),
+            _reveal(const BedtimeOrb.decorative(),.00,.55,orb:true),
             _reveal(SleepGlowPanel(child: Column(children: [
               const Text('ВРЕМЯ НАБЛЮДЕНИЯ',style:TextStyle(letterSpacing:2,fontSize:11,color:Color(0xFFFFE0BD))),
               const SizedBox(height:6),
@@ -174,7 +174,7 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
                 Expanded(child:_NightMetric(icon:Icons.hourglass_bottom,label:'Длительность фрагментов',value:_audioDuration())),
                 Expanded(child:_NightMetric(icon:Icons.calendar_today_outlined,label:'Дата',value:DateFormat('d MMM','ru').format(widget.session.startedAt))),
               ]),
-            ])),.25,.78),
+            ])),.32,.82),
             const SizedBox(height:12),
             _reveal(ValueListenableBuilder<bool>(valueListenable:AudioObservationService.instance.observing,
               builder:(context,observing,_)=>ValueListenableBuilder<bool>(
@@ -195,7 +195,7 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
                       icon:paused?Icons.play_arrow_rounded:Icons.pause_rounded,label:paused?'Возобновить аудио':'Пауза аудио')),
                   ],
                 ])),
-              )),.42,.90),
+              )),.48,.93),
             const SizedBox(height:10),
             _reveal(Text('Анализ без часов — экспериментальный сбор акустических признаков: $_acousticEpochs интервалов по 30 с. Фазы пока рассчитываются только по доступным данным Apple Health.',
               textAlign:TextAlign.center,style:const TextStyle(color:Color(0xFFFFE5D2),fontSize:11,height:1.4)),.50,.95),
@@ -230,7 +230,7 @@ class HomeScreen extends StatefulWidget {
     this.beforeNightRoute,this.afterNightRoute});
   final SleepDatabase database;
   final ValueChanged<HomeSky>? onWeatherChanged;
-  final Future<void> Function()? beforeNightRoute;
+  final Future<void> Function(Offset? origin)? beforeNightRoute;
   final VoidCallback? afterNightRoute;
 
   @override
@@ -250,6 +250,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Timer? _suggestionExpiryTimer;
   bool _sessionChanging=false;
   bool _startingNight=false;
+  final _bedtimeOrbKey=GlobalKey();
 
 
   @override
@@ -405,7 +406,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         try {
           // The entire outgoing foreground (including navigation) must
           // finish fading before inserting the transparent night route.
-          await widget.beforeNightRoute?.call();
+          final render=_bedtimeOrbKey.currentContext?.findRenderObject();
+          final viewport=MediaQuery.sizeOf(context);
+          Offset? origin;
+          if(render is RenderBox&&render.hasSize&&viewport.width>0&&viewport.height>0) {
+            final center=render.localToGlobal(render.size.center(Offset.zero));
+            origin=Offset((center.dx/viewport.width).clamp(0.0,1.0).toDouble(),
+              (center.dy/viewport.height).clamp(0.0,1.0).toDouble());
+          }
+          await widget.beforeNightRoute?.call(origin);
           if(!mounted) return;
           completed=await Navigator.of(context).push<bool>(NightObservationRoute(
             animate:!reduceMotion,
@@ -558,7 +567,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           HomeEnvironmentCard(database: widget.database, onWeatherChanged: widget.onWeatherChanged),
           const StorageWarningBanner(),
           if (_open == null)
-            BedtimeOrb(onPressed: _loading||_startingNight ? null : _toggleSession,starting:_startingNight)
+            BedtimeOrb(key:_bedtimeOrbKey,onPressed: _loading||_startingNight ? null : _toggleSession,starting:_startingNight)
           else
           Container(
             constraints: const BoxConstraints(minHeight: 130),
