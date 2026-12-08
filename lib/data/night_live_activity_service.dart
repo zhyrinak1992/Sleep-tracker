@@ -7,7 +7,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'audio_observation_service.dart';
 import 'sleep_database.dart';
 import 'notification_service.dart';
-import 'night_start_service.dart';
 
 String liveMicrophoneState({required bool observing, required bool paused,
     required DateTime? lastPcm, required DateTime now}) {
@@ -112,11 +111,6 @@ class NightLiveActivityService with WidgetsBindingObserver {
 
   Future<Object?> _command(MethodCall call) async {
     if (call.method != 'control') throw MissingPluginException();
-    if(call.arguments is Map && (call.arguments as Map)['action']=='autoStart') {
-      final started=await NightStartService.instance.tryAutomaticStart(shortcut:true);
-      if(!started) throw PlatformException(code:'not_started',message:'Наблюдение не началось. Проверьте ночное время, разрешение автозапуска, микрофон и блокировку приложения.');
-      return true;
-    }
     final args = call.arguments;
     if (args is! Map || args['sessionId'] is! String || args['action'] is! String) {
       throw PlatformException(code:'invalid', message:'Некорректная команда.');
@@ -158,7 +152,6 @@ class NightLiveActivityService with WidgetsBindingObserver {
           // Completion persists before best-effort notifications.
           try {
             await NotificationService.instance.reportReady();
-            await NotificationService.instance.scheduleNightReminders();
           } catch (error) {
             debugPrint('Live Activity finish notification: ${error.runtimeType}');
           }

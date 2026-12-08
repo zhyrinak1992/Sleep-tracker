@@ -179,18 +179,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _generateClosedPeriodicReports();
     });
     _cleanupTrash();
-    _ensureNightReminders();
+    _recoverNightObservation();
     _generateClosedHealthTagReports();
     _generateClosedPeriodicReports();
   }
 
-  Future<void> _ensureNightReminders() async {
+  Future<void> _recoverNightObservation() async {
     try {
       final openSession = await _database.getOpenSession();
-      if (openSession == null) {
-        await NotificationService.instance.scheduleNightReminders();
-      } else {
-        await NotificationService.instance.cancelNightReminders();
+      if (openSession != null) {
         try {
           if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
             await AudioObservationService.instance.recoverObservationIfNeeded();
@@ -200,7 +197,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         }
       }
     } catch (error, stackTrace) {
-      debugPrint('Night reminder scheduling failed: $error\\n$stackTrace');
+      debugPrint('Night observation recovery failed: $error\\n$stackTrace');
     }
   }
 
@@ -253,7 +250,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _cleanupAudio();
       _cleanupTrash();
-      _ensureNightReminders();
+      _recoverNightObservation();
       NightLiveActivityService.instance.requestSync();
       _generateClosedHealthTagReports();
       _generateClosedPeriodicReports();

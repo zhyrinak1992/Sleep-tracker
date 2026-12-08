@@ -115,7 +115,6 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
       await widget.database.finishSession(widget.session.id);
       NightLiveActivityService.instance.requestSync();
       await NotificationService.instance.reportReady();
-      await NotificationService.instance.scheduleNightReminders();
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -246,8 +245,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   ComparisonSuggestionRecord? _comparisonSuggestion;
   Map<String, String> _suggestionTagLabels = const {};
   Timer? _suggestionExpiryTimer;
-  Timer? _autoStartTimer;
-  bool _sleepPromptVisible=false;
   bool _sessionChanging=false;
   bool _startingNight=false;
 
@@ -256,80 +253,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    NotificationService.instance.sleepStartRequested.addListener(_onSleepStartRequested);
     NightLiveActivityService.instance.completedSession.addListener(_onLiveActivityCompleted);
-    NightStartService.instance.startedRevision.addListener(_onAutomaticStart);
-    _autoStartTimer=Timer.periodic(const Duration(seconds:20), (_) => _checkAutomaticStart());
     _refresh();
-    if (NotificationService.instance.sleepStartRequested.value) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _showSleepStartPrompt());
-    }
-  }
-
-  void _onAutomaticStart() { if(mounted) unawaited(_refresh()); }
-  void _checkAutomaticStart() {
-    if(!mounted || _loading || _open!=null || _sessionChanging || _sleepPromptVisible ||
-      NotificationService.instance.sleepStartRequested.value ||
-      WidgetsBinding.instance.lifecycleState!=AppLifecycleState.resumed) return;
-    unawaited(NightStartService.instance.tryAutomaticStart().then<void>((_) {}).catchError((Object error) {
-      debugPrint('Automatic night start unavailable: ${error.runtimeType}');
-    }));
   }
 
   void _onLiveActivityCompleted() { if (mounted) unawaited(_refresh()); }
-
-  void _onSleepStartRequested() {
-    if (!mounted || !NotificationService.instance.sleepStartRequested.value) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _showSleepStartPrompt());
-  }
-
-  Future<void> _showSleepStartPrompt() async {
-    if (!mounted || _sleepPromptVisible || !NotificationService.instance.sleepStartRequested.value) return;
-    final action=NotificationService.instance.sleepStartAction;
-    NotificationService.instance.sleepStartRequested.value = false;
-    if (await widget.database.getOpenSession()!=null || !mounted) return;
-    if(action=='night_start') {
-      await NightStartService.instance.startManual().then<void>((_)=>_refresh()).catchError((Object error) {
-        if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Не удалось начать наблюдение: $error')));
-      });
-      return;
-    }
-
-    _sleepPromptVisible=true;
-    final choice = await showDialog<String>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Начинаем ночное наблюдение?'),
-        content: const Text(
-          'Пора подготовиться ко сну. Включить наблюдение сейчас или отложить напоминание?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, 'later'),
-            child: const Text('Я ещё не сплю'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, 'start'),
-            child: const Text('Включаем'),
-          ),
-        ],
-      ),
-    );
-
-    if (!mounted) return;
-    _sleepPromptVisible=false;
-    if (choice == 'start') {
-      if(await widget.database.getOpenSession()==null && mounted) await _toggleSession();
-    } else if (choice == 'later') {
-      await NotificationService.instance.deferSleepStart();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Ответ сохранён. Следующее уведомление придёт по графику.')),
-        );
-      }
-    }
-  }
 
   Future<void> _refresh() async {
     if (_refreshing) {
@@ -367,8 +295,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ComparisonSuggestionRecord? suggestion;
     Map<String, String> labels = const {};
     try {
-      final now = DateTime.now();
-      final dayStart = DateTime(now.year, now.month, now.day);
+        final dayStart = DateTime(now.year, now.month, now.day);
       final start = DateTime(now.year, now.month, now.day - 89);
       final end = dayStart.add(const Duration(days: 1));
       final relevant = sessions.where((session) =>
@@ -486,7 +413,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         await widget.database.finishSession(completedSessionId);
         NightLiveActivityService.instance.requestSync();
         await NotificationService.instance.reportReady();
-        await NotificationService.instance.scheduleNightReminders();
         await _refresh();
         await _offerMorningReport(completedSessionId);
         return;
@@ -604,10 +530,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     _suggestionExpiryTimer?.cancel();
-    _autoStartTimer?.cancel();
-    NightStartService.instance.startedRevision.removeListener(_onAutomaticStart);
     WidgetsBinding.instance.removeObserver(this);
-    NotificationService.instance.sleepStartRequested.removeListener(_onSleepStartRequested);
     NightLiveActivityService.instance.completedSession.removeListener(_onLiveActivityCompleted);
     super.dispose();
   }
@@ -676,13 +599,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
             ),
           ),
-          if (_open == null && NightStartService.instance.settings.value.inWindow(now)) ...[
-            const SizedBox(height: 10),
-            Center(child: TextButton(
-              onPressed: () async { await NotificationService.instance.deferSleepStart(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ответ сохранён. Следующее уведомление придёт по графику.'))); },
-              child: const Text('Я ещё не сплю'),
-            )),
-          ],
           if (_open != null) ...[
             const SizedBox(height: 12),
             SizedBox(width: double.infinity, child: OutlinedButton.icon(

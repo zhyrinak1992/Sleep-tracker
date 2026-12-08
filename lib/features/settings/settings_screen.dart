@@ -13,7 +13,6 @@ import '../../data/pdf_report_service.dart';
 import '../../data/sleep_database.dart';
 import 'storage_management_panel.dart';
 import '../../data/notification_service.dart';
-import 'night_auto_panel.dart';
 import 'appearance_panel.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/section_card.dart';
@@ -599,8 +598,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       )),
       const SizedBox(height: 12),
 
-      const NightAutoPanel(),
-      const SizedBox(height: 12),
       SectionCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Аудиособытия', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         const SizedBox(height: 8),
