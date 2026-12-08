@@ -14,7 +14,6 @@ class NotificationService {
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
   static const String _sleepStartPayload = 'sleep_start_offer';
-  static const int _deferredSleepOfferId = 5099;
   final ValueNotifier<bool> sleepStartRequested = ValueNotifier<bool>(false);
   String? sleepStartAction;
   bool _answerPending=false;

@@ -667,11 +667,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
             ),
           ),
-          if (_open == null && (now.hour == 23 && now.minute >= 55 || now.hour >= 0 && now.hour < 6)) ...[
+          if (_open == null && NightStartService.instance.settings.value.inWindow(now)) ...[
             const SizedBox(height: 10),
             Center(child: TextButton(
-              onPressed: () async { await NotificationService.instance.cancelNextMidnightAttempt(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ближайшая проверка отменена. Последующие проверки останутся активными.'))); },
-              child: const Text('Я ещё не сплю — пропустить ближайший запуск'),
+              onPressed: () async { await NotificationService.instance.deferSleepStart(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ответ сохранён. Следующее уведомление придёт по графику.'))); },
+              child: const Text('Я ещё не сплю'),
             )),
           ],
           if (_open != null) ...[
