@@ -42,9 +42,9 @@ class AudioObservationService {
   static const Duration _silenceToEnd = Duration(milliseconds: 1200);
   static const Duration _maxClip = Duration(seconds: 12);
 
-  Future<void> startObservation() async {
+  Future<void> startObservation({bool requestPermission=true}) async {
     if (_observing) return;
-    if (!await _recorder.hasPermission()) {
+    if (!await _recorder.hasPermission(request:requestPermission)) {
       throw StateError('Нет разрешения на использование микрофона.');
     }
     _observationSessionId = (await SleepDatabase.instance.getOpenSession())?.id;

@@ -1,3 +1,4 @@
+import AppIntents
 import ActivityKit
 import Flutter
 import UIKit
@@ -100,5 +101,22 @@ final class SleepLiveActivityBridge {
             result(nil)
         default: result(FlutterMethodNotImplemented)
         }
+    }
+}
+
+
+// Experimental Shortcuts action: the system must first open the containing
+// app. It is not a guaranteed locked-screen/background microphone launch.
+@available(iOS 17.0, *)
+struct StartNightObservationIntent: AppIntent {
+    static var title: LocalizedStringResource = "Начать ночное наблюдение"
+    static var description = IntentDescription("Пробует запустить наблюдение Sleep Tracker в разрешённое ночное время.")
+    static var openAppWhenRun: Bool = true
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try await NightIntentRelay.send("", "autoStart")
+        return .result()
     }
 }

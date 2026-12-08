@@ -42,22 +42,74 @@ double _smooth(double a, double b, double x) {
   return v*v*(3-2*v);
 }
 
-/// Local, looped texture displacement: mountains/sky/rocks remain fixed.
-/// Normalized source coordinates, not screen coordinates.
+/// Motion is confined to a conservative water-only region of the approved
+/// 512×768 composition. The left bank, all foreground rocks, branches,
+/// mountains and the distant shoreline must stay pixel-stationary.
+double lakeWaterLeft(double y) => .12 + .42 * _smooth(.59, .83, y);
+
 Offset lakeMotionOffset(double x, double y, double t, {required bool windy}) {
   final angle = t * 2 * math.pi;
-  final water = _smooth(.445,.49,y) * _smooth(.09,.30,x) *
-    (1 - _smooth(.80,.96,y) * (1-_smooth(.36,.60,x)));
-  final tree = (1-_smooth(.20,.42,x)) * (1-_smooth(.18,.31,y)) *
-    _smooth(0,.08,x) * _smooth(0,.06,y);
+  final water = _smooth(.46,.51,y) * _smooth(lakeWaterLeft(y),lakeWaterLeft(y)+.07,x);
   final edge = _smooth(0,.035,x)*(1-_smooth(.965,1,x)) *
     _smooth(0,.035,y)*(1-_smooth(.965,1,y));
   final amplitude = windy ? 1.65 : 1.0;
   return Offset(
-    edge*amplitude*(water*.0045*math.sin(angle*2+y*65+x*12) +
-      tree*.008*math.sin(angle+x*8+y*6)),
-    edge*amplitude*(water*.0015*math.cos(angle*2+y*48+x*9) +
-      tree*.003*math.sin(angle+x*5+y*9)));
+    edge*amplitude*water*.0045*math.sin(angle*2+y*65+x*12),
+    edge*amplitude*water*.0015*math.cos(angle*2+y*48+x*9));
+}
+
+/// Decorative snow coverage follows the fixed terrain of this composition.
+/// Sky and water are excluded; the original texture and phase light remain.
+double lakeSnowCoverage(double x, double y, int r, int g, int b) {
+  final ridge = <(double,double)>[
+    (0,.344),(.12,.352),(.23,.365),(.33,.344),(.43,.328),
+    (.53,.305),(.61,.329),(.72,.283),(.81,.270),(.90,.286),(1,.278),
+  ];
+  var top = ridge.last.$2;
+  for (var i=1;i<ridge.length;i++) {
+    if (x<=ridge[i].$1) {
+      final a=ridge[i-1], z=ridge[i];
+      top=a.$2+(z.$2-a.$2)*(x-a.$1)/(z.$1-a.$1);
+      break;
+    }
+  }
+  final lum = (.2126*r+.7152*g+.0722*b)/255;
+  final vegetation = _smooth(-.015,.13,(math.max(r,g)-b)/255);
+  final mountain = _smooth(top+.005,top+.025,y)*(1-_smooth(.432,.445,y));
+  final branchShape = (1-_smooth(.08,.14,x))*(1-_smooth(.46,.50,y)) +
+    (1-_smooth(.40,.48,x))*(1-_smooth(.08,.22,y));
+  final branch = branchShape.clamp(0.0,1.0).toDouble()*vegetation;
+  final rockEdge = y < .90 ? .47 : .40;
+  final foreground = _smooth(.835,.855,y)*(1-_smooth(rockEdge-.035,rockEdge+.01,x));
+  final plants = _smooth(.60,.66,y)*(1-_smooth(.14,.20,x))*vegetation;
+  final terrain = math.max(math.max(mountain*.76,branch),math.max(foreground,plants));
+  // Prefer illuminated surfaces; dark recesses preserve depth rather than
+  // turning the landscape into a uniform white silhouette.
+  return (terrain*(.13+.83*_smooth(.035,.46,lum))).clamp(0.0,1.0).toDouble();
+}
+
+Uint8List winterLakePixels(Uint8List rgba, int width, int height, HomeDayPhase phase) {
+  final out = Uint8List.fromList(rgba);
+  final (snowR,snowG,snowB) = switch(phase) {
+    HomeDayPhase.day => (238,246,253),
+    HomeDayPhase.dawn => (240,220,232),
+    HomeDayPhase.dusk => (218,211,237),
+    HomeDayPhase.night => (122,145,192),
+  };
+  for(var y=0;y<height;y++) {
+    for(var x=0;x<width;x++) {
+      final i=(y*width+x)*4;
+      final r=rgba[i], g=rgba[i+1], b=rgba[i+2];
+      final a=lakeSnowCoverage(x/width,y/height,r,g,b);
+      if(a<=0) continue;
+      final lum=(.2126*r+.7152*g+.0722*b)/255;
+      final texture=.65+.35*lum;
+      out[i]=(r*(1-a)+snowR*texture*a).round().clamp(0,255).toInt();
+      out[i+1]=(g*(1-a)+snowG*texture*a).round().clamp(0,255).toInt();
+      out[i+2]=(b*(1-a)+snowB*texture*a).round().clamp(0,255).toInt();
+    }
+  }
+  return out;
 }
 
 /// Shared, unblurred live composition used by Home and night observation.
@@ -91,6 +143,8 @@ class _DaylightLakeState extends State<DaylightLake>
   bool _foreground = true, _still = false;
   ImageStream? _stream;
   ImageInfo? _frame;
+  ui.Image? _winter;
+  int _winterRevision=0;
   String? _asset;
   late final ImageStreamListener _listener = ImageStreamListener(_onImage, onError: _onError);
 
@@ -106,6 +160,7 @@ class _DaylightLakeState extends State<DaylightLake>
     final asset = lakeAssetForPhase(widget.sky.phase);
     if (_asset == asset) return;
     _asset = asset;
+    _invalidateWinter();
     _stream?.removeListener(_listener);
     _stream = AssetImage(asset).resolve(createLocalImageConfiguration(context));
     _stream!.addListener(_listener);
@@ -117,7 +172,34 @@ class _DaylightLakeState extends State<DaylightLake>
     // Keep the previous handle alive through this frame's old painter.
     if (previous != null) WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
     if (!synchronous) setState(() {});
+    if (widget.sky.weather == WeatherAtmosphere.snow) _prepareWinter();
   }
+  void _invalidateWinter() {
+    _winterRevision++;
+    final old=_winter;
+    _winter=null;
+    if(old!=null) WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+  }
+
+  Future<void> _prepareWinter() async {
+    final original=_frame?.image;
+    if(original==null || _winter!=null) return;
+    final revision=++_winterRevision;
+    final phase=widget.sky.phase;
+    final image=original.clone();
+    try {
+      final bytes=await image.toByteData(format:ui.ImageByteFormat.rawRgba);
+      if(bytes==null || !mounted || revision!=_winterRevision) return;
+      final pixels=winterLakePixels(bytes.buffer.asUint8List(bytes.offsetInBytes,bytes.lengthInBytes),image.width,image.height,phase);
+      ui.decodeImageFromPixels(pixels,image.width,image.height,ui.PixelFormat.rgba8888,(winter) {
+        if(!mounted || revision!=_winterRevision) { winter.dispose(); return; }
+        setState(() => _winter=winter);
+      });
+    } catch(error) {
+      debugPrint('Winter lake unavailable: ${error.runtimeType}');
+    } finally { image.dispose(); }
+  }
+
   void _onError(Object error, StackTrace? stack) {
     debugPrint('Lake image unavailable: ${error.runtimeType}');
   }
@@ -139,7 +221,12 @@ class _DaylightLakeState extends State<DaylightLake>
   @override
   void didUpdateWidget(covariant DaylightLake oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.sky.phase != widget.sky.phase) _resolve();
+    if (oldWidget.sky.phase != widget.sky.phase) {
+      _resolve();
+    } else if (oldWidget.sky.weather != widget.sky.weather) {
+      _invalidateWinter();
+      if(widget.sky.weather==WeatherAtmosphere.snow) _prepareWinter();
+    }
   }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -151,6 +238,8 @@ class _DaylightLakeState extends State<DaylightLake>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _stream?.removeListener(_listener);
+    _winterRevision++;
+    _winter?.dispose();
     _frame?.dispose();
     _motion.dispose();
     super.dispose();
@@ -166,7 +255,7 @@ class _DaylightLakeState extends State<DaylightLake>
       HomeDayPhase.dawn => (.57,.26,.085), HomeDayPhase.day => (.70,.10,.10),
       HomeDayPhase.dusk => (.49,.29,.085), HomeDayPhase.night => (.68,.14,.12),
     };
-    final image = _frame?.image;
+    final image = sky.weather==WeatherAtmosphere.snow ? (_winter ?? _frame?.image) : _frame?.image;
     return IgnorePointer(child: ExcludeSemantics(child: RepaintBoundary(
       child: Stack(fit: StackFit.expand, children: [
         const ColoredBox(color: Color(0xFF101832)),
@@ -211,10 +300,27 @@ class _LakePainter extends CustomPainter {
     final source = Size(image.width.toDouble(),image.height.toDouble());
     final crop = const Alignment(-.45,0).inscribe(applyBoxFit(BoxFit.cover,source,size).source, Offset.zero & source);
     final dest = Offset.zero & size;
-    if (still) {
-      canvas.drawImageRect(image,crop,dest,Paint()..filterQuality=FilterQuality.medium);
-      return;
+    // Paint an immutable full image first. The moving mesh is then clipped
+    // to the water-only polygon, so a mesh cell cannot deform the rocks.
+    canvas.drawImageRect(image,crop,dest,Paint()..filterQuality=FilterQuality.medium);
+    if (still) return;
+    Offset project(double x,double y) => Offset(
+      (x*source.width-crop.left)/crop.width*size.width,
+      (y*source.height-crop.top)/crop.height*size.height);
+    final waterClip=Path();
+    final first=project(lakeWaterLeft(.46),.46);
+    waterClip.moveTo(first.dx,first.dy);
+    for(var i=1;i<=54;i++) {
+      final y=.46+i*.01;
+      final p=project(lakeWaterLeft(y),y);
+      waterClip.lineTo(p.dx,p.dy);
     }
+    final bottomRight=project(1,1), topRight=project(1,.46);
+    waterClip.lineTo(bottomRight.dx,bottomRight.dy);
+    waterClip.lineTo(topRight.dx,topRight.dy);
+    waterClip.close();
+    canvas.save();
+    canvas.clipPath(waterClip);
     final pos = Float32List((_cols+1)*(_rows+1)*2);
     final uv = Float32List(pos.length);
     var i=0;
@@ -234,6 +340,7 @@ class _LakePainter extends CustomPainter {
     ]),filterQuality:FilterQuality.medium);
     canvas.drawVertices(vertices,BlendMode.src,Paint()..shader=shader);
     shader.dispose();
+    canvas.restore();
   }
   @override
   bool shouldRepaint(covariant _LakePainter old) => old.image!=image || old.still!=still || old.windy!=windy || old.motion!=motion;

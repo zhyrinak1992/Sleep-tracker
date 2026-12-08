@@ -983,7 +983,7 @@ class SleepDatabase {
     return rows.map(SleepSession.fromMap).toList();
   }
 
-  Future<SleepSession> startSession() async {
+  Future<SleepSession> startSession({bool automatic=false}) async {
     final db = await database;
     final existing = await getOpenSession();
     if (existing != null) return existing;
@@ -991,11 +991,12 @@ class SleepDatabase {
     final session = SleepSession(
       id: _uuid.v4(),
       startedAt: now,
-      source: 'manual',
+      source: automatic ? 'automatic_observation' : 'manual',
       createdAt: now,
       updatedAt: now,
     );
-    final values = session.toMap()..['button_started_at'] = now.toUtc().toIso8601String();
+    final values = session.toMap();
+    if(!automatic) values['button_started_at'] = now.toUtc().toIso8601String();
     await db.insert('sleep_sessions', values);
     return session;
   }

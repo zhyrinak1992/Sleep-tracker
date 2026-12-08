@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_local_timezone/flutter_local_timezone.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
@@ -143,6 +144,8 @@ class NotificationService {
   /// приложению, где пользователь подтверждает запуск.
   Future<void> deferSleepStart() async {
     await initialize();
+    final prefs=await SharedPreferences.getInstance();
+    await prefs.setInt('night_auto_defer_until',DateTime.now().add(const Duration(minutes:30)).millisecondsSinceEpoch);
     // Replace the next half-hourly reminder with one clear deferred offer.
     await cancelNextMidnightAttempt();
     await _plugin.cancel(_deferredSleepOfferId);

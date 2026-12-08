@@ -13,6 +13,7 @@ import '../../data/pdf_report_service.dart';
 import '../../data/sleep_database.dart';
 import 'storage_management_panel.dart';
 import '../../data/notification_service.dart';
+import '../../data/night_start_service.dart';
 import 'appearance_panel.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/section_card.dart';
@@ -600,6 +601,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
       SectionCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Аудиособытия', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        ValueListenableBuilder<bool>(valueListenable:NightStartService.instance.enabled,
+          builder:(context,enabled,_) => SwitchListTile(contentPadding:EdgeInsets.zero,
+            title:const Text('Автозапуск ночного наблюдения (эксперимент)'),
+            subtitle:const Text('Попытки с 00:00 до 06:00, только с разрешённым микрофоном и активным приложением. В «Командах» — действие «Начать ночное наблюдение» (iOS 17+). Закрытый или заблокированный iPhone пока не подтверждён. При включённой защите приложения автозапуск недоступен.'),
+            value:enabled,onChanged:_busy ? null : (value)=>_run(
+              ()=>NightStartService.instance.setEnabled(value),
+              value?'Автозапуск разрешён.':'Автозапуск отключён.'))),
+
         const SizedBox(height: 8),
         const Text('Микрофон анализирует уровень звука во время включённого наблюдения; в файл сохраняются только отдельные фрагменты вокруг обнаруженных звуковых событий, а не вся ночь. Для ночной работы приложение должно быть запущено и получить разрешение микрофона. iOS может прервать фоновый захват — это обязательно проверим на iPhone. После записи событие классифицируется встроенной моделью Apple SoundAnalysis. Если уверенность недостаточна или метка не сопоставлена, остаётся «Неопределённый звук»; категорию можно исправить вручную.', style: TextStyle(color: AppTheme.chromeMuted, height: 1.45)),
         const SizedBox(height: 12),

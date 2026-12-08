@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sleep_tracker/features/home/daylight_lake.dart';
@@ -29,13 +30,30 @@ void main() {
     expect(lakeWeatherShade(WeatherAtmosphere.overcast,HomeDayPhase.day).colors.first.a,
       greaterThan(lakeWeatherShade(WeatherAtmosphere.clear,HomeDayPhase.day).colors.first.a));
   });
-  test('water and branches move in a loop; mountains remain stationary', () {
+  test('only water moves in a loop; mountains, rocks and branches stay stationary', () {
     expect(lakeMotionOffset(.65,.65,.25,windy:false),isNot(ui.Offset.zero));
-    expect(lakeMotionOffset(.15,.14,.25,windy:false),isNot(ui.Offset.zero));
+    expect(lakeMotionOffset(.15,.14,.25,windy:false),ui.Offset.zero);
+    for(final p in [const ui.Offset(.25,.87),const ui.Offset(.42,.88),const ui.Offset(.12,.70),const ui.Offset(.05,.46),const ui.Offset(.85,.40)]) {
+      for(final t in [0.0,.25,.5,.75,1.0]) {
+        expect(lakeMotionOffset(p.dx,p.dy,t,windy:true),ui.Offset.zero);
+      }
+    }
     expect(lakeMotionOffset(.60,.34,.25,windy:false),ui.Offset.zero);
     final a=lakeMotionOffset(.65,.65,0,windy:false);
     final b=lakeMotionOffset(.65,.65,1,windy:false);
     expect((a-b).distance,lessThan(1e-10));
+  });
+
+  test('winter treatment preserves sky and open water and changes terrain', () {
+    expect(lakeSnowCoverage(.65,.65,20,100,180),0);
+    expect(lakeSnowCoverage(.60,.10,120,190,240),0);
+    expect(lakeSnowCoverage(.30,.88,140,130,100),greaterThan(0));
+    expect(lakeSnowCoverage(.80,.37,70,100,45),greaterThan(0));
+    final bytes=Uint8List.fromList(List.filled(4*20*20,120));
+    final winter=winterLakePixels(bytes,20,20,HomeDayPhase.day);
+    expect(winter,isNot(orderedEquals(bytes)));
+    final waterIndex=(13*20+13)*4;
+    expect(winter.sublist(waterIndex,waterIndex+4),bytes.sublist(waterIndex,waterIndex+4));
   });
 
   test('all 28 preview combinations remain distinct; unknown is separate', () {

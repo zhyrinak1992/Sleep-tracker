@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'dart:async';
 import '../../data/notification_service.dart';
+import '../../data/night_start_service.dart';
 import '../../data/audio_observation_service.dart';
 import '../../data/night_live_activity_service.dart';
 import '../../data/sleep_database.dart';
@@ -131,6 +132,9 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
     super.dispose();
   }
 
+  Widget _reveal(Widget child,double start,double end,{bool orb=false}) =>
+    NightEntrance(enabled:widget.animateEntrance,start:start,end:end,orb:orb,child:child);
+
   @override
   Widget build(BuildContext context) {
     final elapsed = _now.difference(widget.session.startedAt);
@@ -140,7 +144,7 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
         // Exactly the same live weather composition as the Home screen.
         const HomeWeatherLandscape(),
         SafeArea(child: Column(children: [
-          Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
+          _reveal(Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
             child: Row(children: [
               IconButton(onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.keyboard_arrow_down_rounded,color:Color(0xFFFFE0B4),size:28),
@@ -148,10 +152,10 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
               Expanded(child: Text('Ночное наблюдение',textAlign:TextAlign.center,
                 style:Theme.of(context).textTheme.titleLarge?.copyWith(color:const Color(0xFFFFF3DF),fontSize:23))),
               const SizedBox(width:48),
-            ])),
+            ])),.12,.52),
           Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(20, 2, 20, 14),children: [
-            const BedtimeOrb.decorative(),
-            SleepGlowPanel(child: Column(children: [
+            _reveal(const BedtimeOrb.decorative(),.04,.55,orb:true),
+            _reveal(SleepGlowPanel(child: Column(children: [
               const Text('ВРЕМЯ НАБЛЮДЕНИЯ',style:TextStyle(letterSpacing:2,fontSize:11,color:Color(0xFFFFE0BD))),
               const SizedBox(height:6),
               FittedBox(fit:BoxFit.scaleDown,child:Text(_elapsed(elapsed),style:const TextStyle(
@@ -171,9 +175,9 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
                 Expanded(child:_NightMetric(icon:Icons.hourglass_bottom,label:'Длительность фрагментов',value:_audioDuration())),
                 Expanded(child:_NightMetric(icon:Icons.calendar_today_outlined,label:'Дата',value:DateFormat('d MMM','ru').format(widget.session.startedAt))),
               ]),
-            ])),
+            ])),.25,.78),
             const SizedBox(height:12),
-            ValueListenableBuilder<bool>(valueListenable:AudioObservationService.instance.observing,
+            _reveal(ValueListenableBuilder<bool>(valueListenable:AudioObservationService.instance.observing,
               builder:(context,observing,_)=>ValueListenableBuilder<bool>(
                 valueListenable:AudioObservationService.instance.paused,
                 builder:(context,paused,_)=>SleepGlowPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -192,15 +196,15 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
                       icon:paused?Icons.play_arrow_rounded:Icons.pause_rounded,label:paused?'Возобновить аудио':'Пауза аудио')),
                   ],
                 ])),
-              )),
+              )),.42,.90),
             const SizedBox(height:10),
-            Text('Анализ без часов — экспериментальный сбор акустических признаков: $_acousticEpochs интервалов по 30 с. Фазы пока рассчитываются только по доступным данным Apple Health.',
-              textAlign:TextAlign.center,style:const TextStyle(color:Color(0xFFFFE5D2),fontSize:11,height:1.4)),
+            _reveal(Text('Анализ без часов — экспериментальный сбор акустических признаков: $_acousticEpochs интервалов по 30 с. Фазы пока рассчитываются только по доступным данным Apple Health.',
+              textAlign:TextAlign.center,style:const TextStyle(color:Color(0xFFFFE5D2),fontSize:11,height:1.4)),.50,.95),
           ])),
           // Fixed in the safe area: never cropped or dependent on scroll position.
-          Padding(padding:const EdgeInsets.fromLTRB(20,6,20,10),child:SizedBox(width:double.infinity,
+          _reveal(Padding(padding:const EdgeInsets.fromLTRB(20,6,20,10),child:SizedBox(width:double.infinity,
             child:SleepGlowButton(key:const ValueKey('night-finish-button'),primary:false,
-              onPressed:_finishing?null:_finish,icon:Icons.flag_outlined,label:_finishing?'Сохраняем ночь…':'Завершить'))),
+              onPressed:_finishing?null:_finish,icon:Icons.flag_outlined,label:_finishing?'Сохраняем ночь…':'Завершить'))),.55,1),
         ])),
       ]),
     );
@@ -242,6 +246,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   ComparisonSuggestionRecord? _comparisonSuggestion;
   Map<String, String> _suggestionTagLabels = const {};
   Timer? _suggestionExpiryTimer;
+  Timer? _autoStartTimer;
+  bool _sleepPromptVisible=false;
+  bool _sessionChanging=false;
+
 
   @override
   void initState() {
@@ -249,10 +257,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     NotificationService.instance.sleepStartRequested.addListener(_onSleepStartRequested);
     NightLiveActivityService.instance.completedSession.addListener(_onLiveActivityCompleted);
+    NightStartService.instance.startedRevision.addListener(_onAutomaticStart);
+    _autoStartTimer=Timer.periodic(const Duration(seconds:20), (_) => _checkAutomaticStart());
     _refresh();
     if (NotificationService.instance.sleepStartRequested.value) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _showSleepStartPrompt());
     }
+  }
+
+  void _onAutomaticStart() { if(mounted) unawaited(_refresh()); }
+  void _checkAutomaticStart() {
+    if(!mounted || _loading || _open!=null || _sessionChanging || _sleepPromptVisible ||
+      NotificationService.instance.sleepStartRequested.value ||
+      WidgetsBinding.instance.lifecycleState!=AppLifecycleState.resumed) return;
+    unawaited(NightStartService.instance.tryAutomaticStart().then<void>((_) {}).catchError((Object error) {
+      debugPrint('Automatic night start unavailable: ${error.runtimeType}');
+    }));
   }
 
   void _onLiveActivityCompleted() { if (mounted) unawaited(_refresh()); }
@@ -263,10 +283,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _showSleepStartPrompt() async {
-    if (!mounted || !NotificationService.instance.sleepStartRequested.value) return;
+    if (!mounted || _sleepPromptVisible || !NotificationService.instance.sleepStartRequested.value) return;
     NotificationService.instance.sleepStartRequested.value = false;
     if (_open != null) return;
 
+    _sleepPromptVisible=true;
     final choice = await showDialog<String>(
       context: context,
       barrierDismissible: false,
@@ -278,7 +299,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, 'later'),
-            child: const Text('Отложить'),
+            child: const Text('Я ещё не сплю'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, 'start'),
@@ -289,6 +310,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
 
     if (!mounted) return;
+    _sleepPromptVisible=false;
     if (choice == 'start') {
       await _toggleSession();
     } else if (choice == 'later') {
@@ -427,35 +449,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _toggleSession() async {
+    if(_sessionChanging) return;
+    _sessionChanging=true;
     try {
       if (_open == null) {
-        await NotificationService.instance.cancelNightReminders();
-        final session = await widget.database.startSession();
-        try {
-          // Audio must be active for a manual night session. If iOS denies
-          // microphone access or stream startup fails, do not leave a false
-          // "recording" session in the diary.
-          await AudioObservationService.instance.startObservation();
-        } catch (audioError) {
-          await widget.database.discardUnstartedSession(session.id);
-          // Starting the night cancels queued reminders. If microphone
-          // permission or recorder startup fails, restore the reminder queue.
-          await NotificationService.instance.scheduleNightReminders();
-          await _refresh();
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text('Не удалось включить аудионаблюдение. Ночная запись не начата. Проверь разрешение на микрофон. $audioError'),
-              duration: const Duration(seconds: 6),
-            ));
-          }
-          return;
-        }
+        final session = await NightStartService.instance.startManual();
         await _refresh();
         if (!mounted) return;
-        final completed = await Navigator.of(context).push<bool>(MaterialPageRoute(
-          settings: const RouteSettings(name: nightObservationRouteName),
+        final completed = await Navigator.of(context).push<bool>(NightObservationRoute(
+          animate:!MediaQuery.disableAnimationsOf(context),
           builder: (_) => NightSessionScreen(database: widget.database, session: session),
-          fullscreenDialog: true,
         ));
         await _refresh();
         if (completed == true) {
@@ -478,6 +481,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Не удалось изменить ночную сессию: $error')),
       );
+    } finally {
+      _sessionChanging=false;
     }
   }
 
@@ -583,6 +588,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     _suggestionExpiryTimer?.cancel();
+    _autoStartTimer?.cancel();
+    NightStartService.instance.startedRevision.removeListener(_onAutomaticStart);
     WidgetsBinding.instance.removeObserver(this);
     NotificationService.instance.sleepStartRequested.removeListener(_onSleepStartRequested);
     NightLiveActivityService.instance.completedSession.removeListener(_onLiveActivityCompleted);

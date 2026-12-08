@@ -102,3 +102,36 @@ class WeatherImmediateRoute<T> extends MaterialPageRoute<T> {
   @override
   Duration get reverseTransitionDuration => Duration.zero;
 }
+
+/// Only opening a brand-new observation gets a cinematic entrance.
+/// The opaque route fades over the home page; ordinary transparent routes
+/// continue to use their existing zero-duration navigation.
+class NightObservationRoute<T> extends PageRouteBuilder<T> {
+  NightObservationRoute({required WidgetBuilder builder, required bool animate})
+    : super(
+      settings: const RouteSettings(name: nightObservationRouteName),
+      fullscreenDialog: true,
+      transitionDuration: animate ? const Duration(milliseconds:1500) : Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder: (context, animation, secondaryAnimation) => builder(context),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+        animate ? FadeTransition(opacity:animation.drive(CurveTween(curve:const Interval(0,.32,curve:Curves.easeOut))),child:child) : child,
+    );
+}
+
+class NightEntrance extends StatelessWidget {
+  const NightEntrance({super.key, required this.child, required this.enabled,
+    required this.start,required this.end,this.orb=false});
+  final Widget child;
+  final bool enabled,orb;
+  final double start,end;
+  @override
+  Widget build(BuildContext context) {
+    final route=ModalRoute.of(context)?.animation;
+    if(!enabled || MediaQuery.disableAnimationsOf(context) || route==null) return child;
+    final progress=route.drive(CurveTween(curve:Interval(start,end,curve:Curves.easeOutCubic)));
+    return FadeTransition(opacity:progress,
+      child:orb ? ScaleTransition(scale:progress.drive(Tween<double>(begin:.88,end:1)),child:child)
+        : SlideTransition(position:progress.drive(Tween<Offset>(begin:const Offset(0,.055),end:Offset.zero)),child:child));
+  }
+}

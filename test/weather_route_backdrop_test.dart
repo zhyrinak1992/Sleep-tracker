@@ -24,6 +24,22 @@ void main() {
     }
   });
 
+  testWidgets('new night has an entrance, reduced motion remains immediate', (tester) async {
+    final nav=GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(navigatorKey:nav,home:const Scaffold(body:Text('Home'))));
+    final route=NightObservationRoute<void>(animate:true,builder:(_)=>const Scaffold(body:NightEntrance(
+      enabled:true,start:.2,end:.8,child:Text('Night'))));
+    expect(route.transitionDuration,const Duration(milliseconds:1500));
+    nav.currentState!.push(route);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds:1500));
+    await tester.pumpAndSettle();
+    expect(find.text('Night'),findsOneWidget);
+    nav.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(NightObservationRoute<void>(animate:false,builder:(_)=>const SizedBox()).transitionDuration,Duration.zero);
+  });
+
   testWidgets('nested pages share current weather; root and special night scene keep their own background', (tester) async {
     final weather = ValueNotifier(const HomeSky(weather: WeatherAtmosphere.rain, phase: HomeDayPhase.day));
     final observer = WeatherBackdropObserver();
