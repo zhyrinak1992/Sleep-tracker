@@ -295,7 +295,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ComparisonSuggestionRecord? suggestion;
     Map<String, String> labels = const {};
     try {
-        final dayStart = DateTime(now.year, now.month, now.day);
+      final now = DateTime.now();
+      final dayStart = DateTime(now.year, now.month, now.day);
       final start = DateTime(now.year, now.month, now.day - 89);
       final end = dayStart.add(const Duration(days: 1));
       final relevant = sessions.where((session) =>
@@ -537,7 +538,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
     final palette = WeatherGlassPalette.of(context);
     return RefreshIndicator(
       onRefresh: _refresh,
