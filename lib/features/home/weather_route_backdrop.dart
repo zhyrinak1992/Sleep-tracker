@@ -220,7 +220,8 @@ class NightForegroundGate extends StatelessWidget {
         child:Stack(fit:StackFit.expand,children:[
           FadeTransition(key:const ValueKey('night-outgoing-foreground'),
             opacity:visibility.drive(CurveTween(curve:Curves.easeInOutCubic)),child:content),
-          if(waveOrigin!=null&&visibility.status==AnimationStatus.reverse&&
+          if(waveOrigin!=null&&visibility.value>0&&visibility.value<1&&
+            visibility.status==AnimationStatus.reverse&&
             !MediaQuery.disableAnimationsOf(context))
             Positioned.fill(child:IgnorePointer(child:RepaintBoundary(child:CustomPaint(
               key:const ValueKey('night-golden-wave'),

@@ -38,6 +38,9 @@ void main() {
           SleepGlowButton(label:'Pause',icon:Icons.pause,onPressed:(){}),
           SleepGlowButton(label:'Finish',icon:Icons.flag_outlined,primary:false,onPressed:(){}),
         ]))));
+      // MaterialApp animates the old palette into the new one. Check the
+      // settled theme rather than the previous palette on the first frame.
+      await tester.pumpAndSettle();
       final surface=tester.widget<Container>(find.byKey(const ValueKey('sleep-glow-surface')));
       final decoration=surface.decoration! as BoxDecoration;
       expect(decoration.gradient,palette.gradient);

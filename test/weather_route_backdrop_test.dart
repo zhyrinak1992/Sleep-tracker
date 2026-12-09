@@ -30,6 +30,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(navigatorKey:nav,
       home:NightForegroundGate(visibility:homeVisibility,waveOrigin:const Offset(.5,.4),child:const Scaffold(
         body:Text('Home'),bottomNavigationBar:Text('Navigation')))));
+    try {
     homeVisibility.reverse();
     await tester.pump();
     await tester.pump(const Duration(milliseconds:260));
@@ -65,8 +66,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(homeVisibility.value,1);
     expect(find.text('Home'),findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
-    homeVisibility.dispose();
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      homeVisibility.dispose();
+    }
   });
 
   testWidgets('reduced motion night entrance is immediately visible', (tester) async {
