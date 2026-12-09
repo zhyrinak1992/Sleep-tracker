@@ -214,18 +214,20 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       final end=SleepAnalytics.nextPeriodStart(start,_period);
       final palette=WeatherGlassPalette.of(context);
 
-      AnalysisMenuItem detail(String title,String subtitle,IconData icon,WidgetBuilder body) =>
+      AnalysisMenuItem detail(String title,String subtitle,IconData icon,WidgetBuilder body,{String? scope}) =>
         AnalysisMenuItem(title:title,subtitle:subtitle,icon:icon,
           builder:(ctx)=>AnalysisDetailPage(title:title,periodLabel:periodLabel,
-            children:[body(ctx)]));
+            scopeLabel:scope,intro:subtitle,icon:icon,children:[body(ctx)]));
       AnalysisMenuItem group(String title,String subtitle,IconData icon,List<AnalysisMenuItem> entries) =>
         AnalysisMenuItem(title:title,subtitle:subtitle,icon:icon,
           builder:(_)=>AnalysisDetailPage(title:title,periodLabel:periodLabel,
-            children:[AnalysisSectionMenu(items:entries)]));
+            intro:subtitle,icon:icon,
+            scopeLabel:'Период сводки: $periodLabel · отдельные показатели используют свою историю',
+            children:[AnalysisSectionMenu(items:entries,tiles:true)]));
       AnalysisMenuItem link(String title,String subtitle,IconData icon,WidgetBuilder builder) =>
         AnalysisMenuItem(title:title,subtitle:subtitle,icon:icon,builder:builder);
 
-      final comparison=detail('Сравнение с предыдущим периодом','Длительность, оценки и число ночей',
+      final comparison=detail('Прошлый период','Сравнить длительность, самочувствие и число ночей',
         Icons.compare_arrows_rounded,(_)=>Column(children:[
           _MetricCard(title:'Средняя длительность',value:_duration(current.averageDurationMinutes),
             detail:'${current.completed} завершённых ${_nightWord(current.completed)}',
@@ -246,57 +248,57 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         ]));
       final sections=<AnalysisMenuItem>[
         group('Режим сна','Засыпание, пробуждение, регулярность',Icons.schedule_rounded,[
-          detail('Регулярность режима сна','Вся история, обычное время и отклонения',Icons.bedtime_outlined,
-            (_)=>_RegularityCard(sessions:all,database:database)),
-          detail('Особенности сна','Утренние отметки за выбранный период',Icons.wb_twilight,
+          detail('Мой режим','Когда обычно засыпаю и просыпаюсь',Icons.bedtime_outlined,
+            (_)=>_RegularityCard(sessions:all,database:database),scope:'По всей доступной истории'),
+          detail('Утренние отметки','Что отмечено после пробуждения',Icons.wb_twilight,
             (_)=>MorningTagsSummaryCard(reportsFuture:reports,
               currentIds:current.sessions.where((s)=>!s.isOpen).map((s)=>s.id).toList(),
               previousIds:previous.sessions.where((s)=>!s.isOpen).map((s)=>s.id).toList())),
         ]),
         group('Динамика и сравнения','Периоды, дни недели, закономерности',Icons.insights_rounded,[
           comparison,
-          link('Сравнить сон по дням недели','Средние показатели по дням',Icons.date_range_outlined,
+          link('Дни недели','В какие дни я сплю дольше',Icons.date_range_outlined,
             (_)=>WeekdayComparisonScreen(database:database)),
-          link('Сравнить любые два периода','Выбор двух интервалов',Icons.compare_arrows_rounded,
+          link('Два периода','Выбрать даты и сравнить сон',Icons.compare_arrows_rounded,
             (_)=>SleepPeriodComparisonScreen(database:database)),
-          link('Моя динамика сна','Изменения во времени',Icons.show_chart_rounded,
+          link('Моя динамика','Как меняются показатели сна',Icons.show_chart_rounded,
             (_)=>SleepDynamicsScreen(database:database)),
-          detail('Сравнение по отметкам','Сочетания отметок и показатели',Icons.sell_outlined,
+          detail('Сон и отметки','Сравнить ночи со стрессом, кофеином и другими отметками',Icons.sell_outlined,
             (_)=>TagSleepComparisonCard(database:database,sessions:all,start:start,endExclusive:end)),
-          link('Динамика закономерностей','Изменения связей по месяцам',Icons.show_chart_rounded,
+          link('Закономерности','Как меняются найденные связи по месяцам',Icons.show_chart_rounded,
             (_)=>TagSleepTrendsScreen(database:database)),
-          link('История предложений сравнений','Сохранённые предложения',Icons.history_rounded,
+          link('История сравнений','Сохранённые предложения и их статусы',Icons.history_rounded,
             (_)=>ComparisonSuggestionHistoryScreen(database:database)),
         ]),
         group('Что влияет на мой сон','Привычки, активность, погода',Icons.eco_outlined,[
-          detail('Экранное время перед сном','Ручные отметки и сравнение',Icons.smartphone_rounded,
+          detail('Телефон перед сном','Внести время использования экранов и сравнить ночи',Icons.smartphone_rounded,
             (_)=>ScreenTimeAnalysisCard(database:database,sessions:current.sessions,periodLabel:periodLabel)),
-          detail('Дневной сон','Записи дневного отдыха',Icons.wb_sunny_outlined,
+          detail('Дневной сон','Добавить отдых днём и сопоставить с ночью',Icons.wb_sunny_outlined,
             (_)=>DaytimeSleepCard(database:database,sessions:current.sessions)),
-          detail('Дневная активность','Импорт доступных данных Apple Health',Icons.directions_walk_rounded,
-            (_)=>ActivitySummaryCard(database:database)),
-          detail('Физическая активность перед сном','Шаги, энергия, упражнения',Icons.fitness_center_rounded,
+          detail('Дневная активность','Шаги и упражнения из Apple Health',Icons.directions_walk_rounded,
+            (_)=>ActivitySummaryCard(database:database),scope:'Доступные импортированные данные активности'),
+          detail('Активность и сон','Сопоставить движение за день с ночным сном',Icons.fitness_center_rounded,
             (_)=>ActivityAnalysisCard(database:database,sessions:current.sessions)),
-          detail('Погода и сон','Город и погодная история',Icons.cloud_outlined,
+          detail('Погода и сон','Выбрать город и сравнить погоду со сном',Icons.cloud_outlined,
             (_)=>WeatherAnalysisCard(database:database,sessions:current.sessions)),
-          link('Сопоставить сон с фазами Луны','Лунная аналитика',Icons.nightlight_round,
+          link('Фазы Луны','Сопоставить ночи с лунным циклом',Icons.nightlight_round,
             (_)=>MoonPhaseScreen(database:database)),
-          detail('Микроклимат спальни','Сохранённая история измерений',Icons.thermostat_outlined,
-            (_)=>_ClimateSummary(database:database)),
+          detail('Микроклимат','Температура и влажность по сохранённым измерениям',Icons.thermostat_outlined,
+            (_)=>_ClimateSummary(database:database),scope:'Последние 30 дней'),
         ]),
         detail('Звуки ночи','Храп, кашель, разговоры',Icons.graphic_eq_rounded,
           (_)=>AudioEventAnalysisCard(database:database,
             currentSessions:current.sessions,previousSessions:previous.sessions)),
         group('Моя потребность во сне','Индивидуальная длительность и прогноз',Icons.nights_stay_outlined,[
-          detail('Моя индивидуальная продолжительность сна','Оценка по истории сна и самочувствия',Icons.bedtime_outlined,
-            (_)=>IndividualSleepNeedCard(database:database)),
-          link('Персональный прогноз сна','Индивидуальный прогноз',Icons.schedule_rounded,
+          detail('Сколько мне спать','Личный ориентир по сну и утренним оценкам',Icons.bedtime_outlined,
+            (_)=>IndividualSleepNeedCard(database:database),scope:'Последние 90 дней'),
+          link('План сна','Рассчитать время укладывания и пробуждения',Icons.schedule_rounded,
             (_)=>SleepForecastScreen(database:database)),
         ]),
         group('Отчёты','Периодические и месячные',Icons.description_outlined,[
           link('Периодические отчёты','История и экспорт',Icons.description_outlined,
             (_)=>PeriodicReportsScreen(database:database)),
-          link('Месячные отчёты по дневным отметкам','Сводки по отметкам здоровья',Icons.event_note_rounded,
+          link('Дневные отметки','Месячные отчёты по отметкам здоровья',Icons.event_note_rounded,
             (_)=>HealthDayTagMonthlyReportsScreen(database:database)),
         ]),
       ];
@@ -579,6 +581,11 @@ class _RegularityCard extends StatelessWidget {
     return '$hour:$valueMinute';
   }
 
+  String _deviation(num minutes) {
+    final m=minutes.round();
+    return m<60?'$m мин':'${m~/60} ч ${m%60} мин';
+  }
+
   String _spread(double? value) =>
       value == null ? '—' : '±${value.round()} мин';
 
@@ -608,14 +615,14 @@ class _RegularityCard extends StatelessWidget {
             style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12, height: 1.4)),
         ],
         const SizedBox(height: 12),
-        _RegularityValueRow(label: 'Типичное засыпание', value: _clock(result.typicalBedtimeMinute)),
-        _RegularityValueRow(label: 'Разброс засыпания', value: _spread(result.bedtimeMad)),
-        const Divider(height: 18, color: AppTheme.surfaceLight),
-        _RegularityValueRow(label: 'Типичное пробуждение', value: _clock(result.typicalWakeMinute)),
-        _RegularityValueRow(label: 'Разброс пробуждения', value: _spread(result.wakeMad)),
-        const Divider(height: 18, color: AppTheme.surfaceLight),
-        _RegularityValueRow(label: 'Типичная длительность', value: _duration(result.typicalDurationMinutes)),
-        _RegularityValueRow(label: 'Разброс длительности', value: _spread(result.durationMad)),
+        AnalysisDetailMetric(title:'Обычно засыпаю',value:_clock(result.typicalBedtimeMinute),
+          detail:'Разброс: ${_spread(result.bedtimeMad)}',icon:Icons.bedtime_outlined),
+        const SizedBox(height:8),
+        AnalysisDetailMetric(title:'Обычно просыпаюсь',value:_clock(result.typicalWakeMinute),
+          detail:'Разброс: ${_spread(result.wakeMad)}',icon:Icons.wb_sunny_outlined),
+        const SizedBox(height:8),
+        AnalysisDetailMetric(title:'Обычная длительность сна',value:_duration(result.typicalDurationMinutes),
+          detail:'Разброс: ${_spread(result.durationMad)}',icon:Icons.hourglass_bottom_rounded),
         if (result.isReliable && outliers.isNotEmpty) ...[
           const SizedBox(height: 12),
           const Text('Ночи с заметными отклонениями', style: TextStyle(fontWeight: FontWeight.w600)),
@@ -624,7 +631,7 @@ class _RegularityCard extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             dense: true,
             title: Text(DateFormat('d MMMM yyyy', 'ru').format(night.session.startedAt)),
-            subtitle: Text('Засыпание: ${night.bedtimeDeviation} мин · пробуждение: ${night.wakeDeviation} мин'),
+            subtitle: Text('Отклонение от обычного времени\nЗасыпание: ${_deviation(night.bedtimeDeviation)} · пробуждение: ${_deviation(night.wakeDeviation)}'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(
               builder: (_) => SleepSessionDetailScreen(database: database, session: night.session),
@@ -639,18 +646,3 @@ class _RegularityCard extends StatelessWidget {
   }
 }
 
-class _RegularityValueRow extends StatelessWidget {
-  const _RegularityValueRow({required this.label, required this.value});
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(children: [
-      Expanded(child: Text(label, style: const TextStyle(color: AppTheme.chromeMuted))),
-      const SizedBox(width: 12),
-      Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
-    ]),
-  );
-}

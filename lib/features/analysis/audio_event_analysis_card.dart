@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../data/sleep_database.dart';
 import '../../models/sleep_session.dart';
 import '../../theme/app_theme.dart';
+import '../../theme/weather_glass_palette.dart';
 import '../../widgets/section_card.dart';
 import 'audio_event_analysis.dart';
 
@@ -63,6 +64,15 @@ class _AudioEventAnalysisCardState extends State<AudioEventAnalysisCard> {
     _ => value,
   };
 
+  IconData _categoryIcon(String value)=>switch(value) {
+    'snore'||'snoring'=>Icons.bedtime_outlined,
+    'speech'||'talking'=>Icons.chat_bubble_outline_rounded,
+    'cough'=>Icons.air_rounded,
+    'laugh'||'laughter'=>Icons.sentiment_satisfied_alt_rounded,
+    'groan'||'moan'||'sobbing'||'crying'=>Icons.record_voice_over_outlined,
+    _=>Icons.graphic_eq_rounded,
+  };
+
   @override
   Widget build(BuildContext context) => FutureBuilder<List<Map<String, Object?>>>(
     future: _future,
@@ -102,25 +112,33 @@ class _AudioEventAnalysisCardState extends State<AudioEventAnalysisCard> {
           const SizedBox(height: 4),
           const Text('Зарегистрированные звуковые события по ночам выбранного периода', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
           const SizedBox(height: 12),
-          Row(children: [
-            Expanded(child: _Stat(label: 'Событий', value: '${current.eventCount}', previous: previous.eventCount)),
-            const SizedBox(width: 12),
-            Expanded(child: _Stat(label: 'Ночей с событиями', value: '${current.nightsWithEvents}', previous: previous.nightsWithEvents)),
-          ]),
-          const SizedBox(height: 10),
-          Row(children: [
-            Expanded(child: Text('Фрагменты: ${_duration(current.savedDurationMs)}', style: const TextStyle(fontWeight: FontWeight.w600))),
-            Text('Пред.: ${_duration(previous.savedDurationMs)}', style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
-          ]),
-          const SizedBox(height: 8),
+          AnalysisDetailMetric(title:'Всего звуковых событий',value:'${current.eventCount}',
+            detail:'В прошлом периоде: ${previous.eventCount}',icon:Icons.graphic_eq_rounded),
+          const SizedBox(height:8),
+          AnalysisDetailMetric(title:'Ночей со звуками',value:'${current.nightsWithEvents}',
+            detail:'В прошлом периоде: ${previous.nightsWithEvents}',icon:Icons.nights_stay_outlined),
+          const SizedBox(height:8),
+          AnalysisDetailMetric(title:'Длительность фрагментов',value:_duration(current.savedDurationMs),
+            detail:'В прошлом периоде: ${_duration(previous.savedDurationMs)}',icon:Icons.timer_outlined),
+          const SizedBox(height:16),
+          const Text('Виды звуков',style:TextStyle(fontWeight:FontWeight.w600)),
+          const SizedBox(height:4),
+          const Text('Нажми на категорию, чтобы увидеть отдельные события.',style:TextStyle(fontSize:12,color:AppTheme.chromeMuted)),
           for (final category in categories)
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              childrenPadding: const EdgeInsets.only(left: 8, bottom: 6),
+            Container(margin:const EdgeInsets.only(top:8),decoration:BoxDecoration(
+              gradient:WeatherGlassPalette.of(context).insetGradient,
+              borderRadius:BorderRadius.circular(16),
+              border:Border.all(color:WeatherGlassPalette.of(context).border.withValues(alpha:.35))),
+              child:ExpansionTile(
+              key:PageStorageKey('audio-analysis-$category'),
+              shape:const Border(),collapsedShape:const Border(),
+              leading:Icon(_categoryIcon(category),color:WeatherGlassPalette.of(context).accent),
+              tilePadding: const EdgeInsets.symmetric(horizontal:10,vertical:3),
+              childrenPadding: const EdgeInsets.fromLTRB(12,0,12,8),
               title: Text(_categoryLabel(category), style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text(
-                'Сейчас: ${current.categoryCounts[category] ?? 0} · ${_duration(current.categoryDurationMs[category] ?? 0)}'
-                '   Пред.: ${previous.categoryCounts[category] ?? 0} · ${_duration(previous.categoryDurationMs[category] ?? 0)}',
+                'Сейчас: ${current.categoryCounts[category] ?? 0} · ${_duration(current.categoryDurationMs[category] ?? 0)}\n'
+                'Раньше: ${previous.categoryCounts[category] ?? 0} · ${_duration(previous.categoryDurationMs[category] ?? 0)}',
                 style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11),
               ),
               children: [
@@ -158,7 +176,7 @@ class _AudioEventAnalysisCardState extends State<AudioEventAnalysisCard> {
                     );
                   }),
               ],
-            ),
+            )),
           const SizedBox(height: 8),
           const AnalysisInfo(title:'Как учитываются звуковые события',message:'Длительность рассчитывается по метаданным зарегистрированных коротких сегментов, а не по общему времени работы микрофона. Сами аудиофайлы хранятся 7 дней; статистика событий остаётся в истории. Категории берутся из фактических меток классификатора.'),
         ],
@@ -167,23 +185,3 @@ class _AudioEventAnalysisCardState extends State<AudioEventAnalysisCard> {
   );
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value, required this.previous});
-  final String label;
-  final String value;
-  final int previous;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(label, style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
-      const SizedBox(height: 3),
-      Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-        Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-        const SizedBox(width: 6),
-        Flexible(child: Text('пред. $previous', style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 11))),
-      ]),
-    ],
-  );
-}
