@@ -1,3 +1,4 @@
+import 'analysis_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -521,8 +522,7 @@ class _ScreenTimeAnalysisCardState extends State<ScreenTimeAnalysisCard> {
               ),
             ],
             const SizedBox(height: 6),
-            const Text('Группы разделяются по медиане фактических ручных значений. Разница описывает наблюдаемую связь и не доказывает причинного влияния экранов на сон. Пустые значения не считаются нулём; сравнение требует минимум четырёх валидных ночей в каждой группе.',
-              style: TextStyle(color: AppTheme.muted, fontSize: 10, height: 1.4)),
+            const AnalysisInfo(title:'Как сравнивается экранное время',message:'Группы разделяются по медиане фактических ручных значений. Разница описывает наблюдаемую связь и не доказывает причинного влияния экранов на сон. Пустые значения не считаются нулём; сравнение требует минимум четырёх валидных ночей в каждой группе.'),
           ],
         );
       },

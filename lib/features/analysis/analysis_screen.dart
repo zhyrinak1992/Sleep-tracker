@@ -5,7 +5,8 @@ import '../../data/sleep_database.dart';
 import '../../models/sleep_session.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/section_card.dart';
-import '../../widgets/screen_header.dart';
+import '../../theme/weather_glass_palette.dart';
+import 'analysis_navigation.dart';
 import 'sleep_analytics.dart';
 import 'morning_tags_summary_card.dart';
 import 'individual_sleep_need_card.dart';
@@ -192,6 +193,11 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     return DateFormat('LLLL yyyy', 'ru').format(start);
   }
 
+  Future<void> _openSection(BuildContext context, AnalysisMenuItem item) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder:item.builder));
+    if(mounted) setState(_loadSessions);
+  }
+
   @override
   Widget build(BuildContext context) => FutureBuilder<List<SleepSession>>(
     future: _future,
@@ -202,195 +208,164 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       final previousStart = SleepAnalytics.previousPeriodStart(start, _period);
       final previous = SleepAnalytics.summarize(all, previousStart, _period);
       final chart = SleepAnalytics.chartValues(current, _period);
+      final periodLabel=_periodTitle(start);
+      final database=widget.database;
+      final reports=_morningReports;
+      final end=SleepAnalytics.nextPeriodStart(start,_period);
+      final palette=WeatherGlassPalette.of(context);
+
+      AnalysisMenuItem detail(String title,String subtitle,IconData icon,WidgetBuilder body) =>
+        AnalysisMenuItem(title:title,subtitle:subtitle,icon:icon,
+          builder:(ctx)=>AnalysisDetailPage(title:title,periodLabel:periodLabel,
+            children:[body(ctx)]));
+      AnalysisMenuItem group(String title,String subtitle,IconData icon,List<AnalysisMenuItem> entries) =>
+        AnalysisMenuItem(title:title,subtitle:subtitle,icon:icon,
+          builder:(_)=>AnalysisDetailPage(title:title,periodLabel:periodLabel,
+            children:[AnalysisSectionMenu(items:entries)]));
+      AnalysisMenuItem link(String title,String subtitle,IconData icon,WidgetBuilder builder) =>
+        AnalysisMenuItem(title:title,subtitle:subtitle,icon:icon,builder:builder);
+
+      final comparison=detail('Сравнение с предыдущим периодом','Длительность, оценки и число ночей',
+        Icons.compare_arrows_rounded,(_)=>Column(children:[
+          _MetricCard(title:'Средняя длительность',value:_duration(current.averageDurationMinutes),
+            detail:'${current.completed} завершённых ${_nightWord(current.completed)}',
+            currentValue:current.averageDurationMinutes,previousValue:previous.averageDurationMinutes,unit:'мин'),
+          const SizedBox(height:10),
+          _MetricCard(title:'Средняя оценка самочувствия',
+            value:current.averageRating==null?'Нет оценок':'${current.averageRating!.toStringAsFixed(1)} из 5',
+            detail:'${current.rated} ${_ratingWord(current.rated)}',
+            currentValue:current.averageRating,previousValue:previous.averageRating,unit:'балл'),
+          const SizedBox(height:10),
+          SectionCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            _ComparisonRow(label:'Завершённые ночи',current:'${current.completed}',previous:'${previous.completed}'),
+            Divider(height:18,color:palette.border.withValues(alpha:.28)),
+            _ComparisonRow(label:'Ночи с оценкой',current:'${current.rated}',previous:'${previous.rated}'),
+            const AnalysisInfo(title:'Как сравниваются периоды',
+              message:'Сравнение рассчитывается отдельно для каждого показателя. Нет данных — нет процента изменения. Длительность учитывается только для завершённых сессий, оценка — только там, где она действительно сохранена.'),
+          ])),
+        ]));
+      final sections=<AnalysisMenuItem>[
+        group('Режим сна','Засыпание, пробуждение, регулярность',Icons.schedule_rounded,[
+          detail('Регулярность режима сна','Вся история, обычное время и отклонения',Icons.bedtime_outlined,
+            (_)=>_RegularityCard(sessions:all,database:database)),
+          detail('Особенности сна','Утренние отметки за выбранный период',Icons.wb_twilight,
+            (_)=>MorningTagsSummaryCard(reportsFuture:reports,
+              currentIds:current.sessions.where((s)=>!s.isOpen).map((s)=>s.id).toList(),
+              previousIds:previous.sessions.where((s)=>!s.isOpen).map((s)=>s.id).toList())),
+        ]),
+        group('Динамика и сравнения','Периоды, дни недели, закономерности',Icons.insights_rounded,[
+          comparison,
+          link('Сравнить сон по дням недели','Средние показатели по дням',Icons.date_range_outlined,
+            (_)=>WeekdayComparisonScreen(database:database)),
+          link('Сравнить любые два периода','Выбор двух интервалов',Icons.compare_arrows_rounded,
+            (_)=>SleepPeriodComparisonScreen(database:database)),
+          link('Моя динамика сна','Изменения во времени',Icons.show_chart_rounded,
+            (_)=>SleepDynamicsScreen(database:database)),
+          detail('Сравнение по отметкам','Сочетания отметок и показатели',Icons.sell_outlined,
+            (_)=>TagSleepComparisonCard(database:database,sessions:all,start:start,endExclusive:end)),
+          link('Динамика закономерностей','Изменения связей по месяцам',Icons.show_chart_rounded,
+            (_)=>TagSleepTrendsScreen(database:database)),
+          link('История предложений сравнений','Сохранённые предложения',Icons.history_rounded,
+            (_)=>ComparisonSuggestionHistoryScreen(database:database)),
+        ]),
+        group('Что влияет на мой сон','Привычки, активность, погода',Icons.eco_outlined,[
+          detail('Экранное время перед сном','Ручные отметки и сравнение',Icons.smartphone_rounded,
+            (_)=>ScreenTimeAnalysisCard(database:database,sessions:current.sessions,periodLabel:periodLabel)),
+          detail('Дневной сон','Записи дневного отдыха',Icons.wb_sunny_outlined,
+            (_)=>DaytimeSleepCard(database:database,sessions:current.sessions)),
+          detail('Дневная активность','Импорт доступных данных Apple Health',Icons.directions_walk_rounded,
+            (_)=>ActivitySummaryCard(database:database)),
+          detail('Физическая активность перед сном','Шаги, энергия, упражнения',Icons.fitness_center_rounded,
+            (_)=>ActivityAnalysisCard(database:database,sessions:current.sessions)),
+          detail('Погода и сон','Город и погодная история',Icons.cloud_outlined,
+            (_)=>WeatherAnalysisCard(database:database,sessions:current.sessions)),
+          link('Сопоставить сон с фазами Луны','Лунная аналитика',Icons.nightlight_round,
+            (_)=>MoonPhaseScreen(database:database)),
+          detail('Микроклимат спальни','Сохранённая история измерений',Icons.thermostat_outlined,
+            (_)=>_ClimateSummary(database:database)),
+        ]),
+        detail('Звуки ночи','Храп, кашель, разговоры',Icons.graphic_eq_rounded,
+          (_)=>AudioEventAnalysisCard(database:database,
+            currentSessions:current.sessions,previousSessions:previous.sessions)),
+        group('Моя потребность во сне','Индивидуальная длительность и прогноз',Icons.nights_stay_outlined,[
+          detail('Моя индивидуальная продолжительность сна','Оценка по истории сна и самочувствия',Icons.bedtime_outlined,
+            (_)=>IndividualSleepNeedCard(database:database)),
+          link('Персональный прогноз сна','Индивидуальный прогноз',Icons.schedule_rounded,
+            (_)=>SleepForecastScreen(database:database)),
+        ]),
+        group('Отчёты','Периодические и месячные',Icons.description_outlined,[
+          link('Периодические отчёты','История и экспорт',Icons.description_outlined,
+            (_)=>PeriodicReportsScreen(database:database)),
+          link('Месячные отчёты по дневным отметкам','Сводки по отметкам здоровья',Icons.event_note_rounded,
+            (_)=>HealthDayTagMonthlyReportsScreen(database:database)),
+        ]),
+      ];
+
       return ListView(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-        children: [
-          const ScreenHeader(
-            title: 'Анализ',
-            subtitle: 'Динамика по сохранённым данным',
-            icon: Icons.insights_rounded,
-          ),
-          const SizedBox(height: 2),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => WeekdayComparisonScreen(database: widget.database),
-            )),
-            icon: const Icon(Icons.date_range_outlined),
-            label: const Text('Сравнить сон по дням недели'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => MoonPhaseScreen(database: widget.database),
-            )),
-            icon: const Icon(Icons.nightlight_round),
-            label: const Text('Сопоставить сон с фазами Луны'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => SleepPeriodComparisonScreen(database: widget.database),
-            )),
-            icon: const Icon(Icons.compare_arrows_rounded),
-            label: const Text('Сравнить любые два периода'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => SleepDynamicsScreen(database: widget.database),
-            )),
-            icon: const Icon(Icons.show_chart_rounded),
-            label: const Text('Моя динамика сна'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => SleepForecastScreen(database: widget.database),
-            )),
-            icon: const Icon(Icons.schedule_rounded),
-            label: const Text('Персональный прогноз сна'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => ComparisonSuggestionHistoryScreen(database: widget.database),
-            )),
-            icon: const Icon(Icons.history_rounded),
-            label: const Text('История предложений сравнений'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => PeriodicReportsScreen(database: widget.database),
-            )),
-            icon: const Icon(Icons.description_outlined),
-            label: const Text('Периодические отчёты'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => HealthDayTagMonthlyReportsScreen(database: widget.database),
-            )),
-            icon: const Icon(Icons.event_note_rounded),
-            label: const Text('Месячные отчёты по дневным отметкам'),
-          ),
-          const SizedBox(height: 18),
+        key:const PageStorageKey('analysis-overview'),
+        padding:const EdgeInsets.fromLTRB(16,12,16,24),
+        children:[
+          Text('Анализ сна',style:Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height:12),
           SegmentedButton<AnalysisPeriod>(
-            segments: const [
-              ButtonSegment(value: AnalysisPeriod.week, label: Text('Неделя')),
-              ButtonSegment(value: AnalysisPeriod.month, label: Text('Месяц')),
-              ButtonSegment(value: AnalysisPeriod.year, label: Text('Год')),
+            style:ButtonStyle(
+              foregroundColor:WidgetStatePropertyAll(palette.accent),
+              backgroundColor:WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.selected)
+                ?palette.accent.withValues(alpha:.19):palette.top.withValues(alpha:.30)),
+              side:WidgetStatePropertyAll(BorderSide(color:palette.border)),
+            ),
+            segments:const [
+              ButtonSegment(value:AnalysisPeriod.week,label:Text('Неделя')),
+              ButtonSegment(value:AnalysisPeriod.month,label:Text('Месяц')),
+              ButtonSegment(value:AnalysisPeriod.year,label:Text('Год')),
             ],
-            selected: {_period},
-            onSelectionChanged: (value) => setState(() {
-              _period = value.first;
-              _anchor = DateTime.now();
+            showSelectedIcon:false,
+            selected:{_period},
+            onSelectionChanged:(value)=>setState(() {
+              _period=value.first;_anchor=DateTime.now();
             }),
           ),
-          const SizedBox(height: 12),
-          Row(children: [
-            IconButton(onPressed: () => _shift(-1), icon: const Icon(Icons.chevron_left)),
-            Expanded(child: Center(child: Text(_periodTitle(start), style: const TextStyle(fontWeight: FontWeight.w600)))),
-            IconButton(
-              onPressed: start.isBefore(SleepAnalytics.periodStart(DateTime.now(), _period)) ? () => _shift(1) : null,
-              icon: const Icon(Icons.chevron_right),
-            ),
-            IconButton(tooltip: 'Обновить данные', onPressed: _reload, icon: const Icon(Icons.refresh_rounded)),
+          Row(children:[
+            IconButton(tooltip:'Предыдущий период',onPressed:()=>_shift(-1),icon:const Icon(Icons.chevron_left)),
+            Expanded(child:Text(periodLabel,textAlign:TextAlign.center,
+              style:const TextStyle(fontWeight:FontWeight.w600))),
+            IconButton(tooltip:'Следующий период',
+              onPressed:start.isBefore(SleepAnalytics.periodStart(DateTime.now(),_period))?()=>_shift(1):null,
+              icon:const Icon(Icons.chevron_right)),
+            IconButton(tooltip:'Обновить данные',onPressed:_reload,icon:const Icon(Icons.refresh_rounded)),
           ]),
-          if (snapshot.connectionState == ConnectionState.waiting)
-            const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
-          else if (snapshot.hasError)
-            SectionCard(child: Text('Не удалось загрузить аналитику: ${snapshot.error}'))
+          if(snapshot.connectionState==ConnectionState.waiting)
+            const Padding(padding:EdgeInsets.all(24),child:Center(child:CircularProgressIndicator()))
+          else if(snapshot.hasError)
+            SectionCard(child:Text('Не удалось загрузить аналитику: ${snapshot.error}'))
           else ...[
-            _MetricCard(
-              title: 'Средняя длительность',
-              value: _duration(current.averageDurationMinutes),
-              detail: '${current.completed} завершённых ${_nightWord(current.completed)}',
-              currentValue: current.averageDurationMinutes,
-              previousValue: previous.averageDurationMinutes,
-              unit: 'мин',
-            ),
-            const SizedBox(height: 10),
-            _MetricCard(
-              title: 'Средняя оценка самочувствия',
-              value: current.averageRating == null ? 'Нет оценок' : '${current.averageRating!.toStringAsFixed(1)} из 5',
-              detail: '${current.rated} ${_ratingWord(current.rated)}',
-              currentValue: current.averageRating,
-              previousValue: previous.averageRating,
-              unit: 'балл',
-            ),
-            const SizedBox(height: 14),
-            SectionCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(
-                _period == AnalysisPeriod.year
-                    ? 'Продолжительность по месяцам'
-                    : _period == AnalysisPeriod.month
-                        ? 'Продолжительность по неделям'
-                        : 'Продолжительность по дням',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _period == AnalysisPeriod.year
-                    ? 'Среднее за каждый календарный месяц · шкала 0–12 ч'
-                    : _period == AnalysisPeriod.month
-                        ? 'Среднее по неделям месяца · шкала 0–12 ч'
-                        : 'Среднее по дням недели · шкала 0–12 ч',
-                style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 12),
-              ),
-              const SizedBox(height: 18),
-              SizedBox(height: 150, child: _DurationChart(values: chart, period: _period, onTap: (index) => _showChartDetails(context, all, start, previousStart, index))),
-            ])),
-            const SizedBox(height: 14),
-            SectionCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Сравнение с предыдущим периодом', style: TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 10),
-              _ComparisonRow(label: 'Завершённые ночи', current: '${current.completed}', previous: '${previous.completed}'),
-              const Divider(height: 20, color: AppTheme.surfaceLight),
-              _ComparisonRow(label: 'Ночи с оценкой', current: '${current.rated}', previous: '${previous.rated}'),
-              const SizedBox(height: 8),
-              const Text('Сравнение рассчитывается отдельно для каждого показателя. Нет данных — нет процента изменения. Длительность учитывается только для завершённых сессий, оценка — только там, где она действительно сохранена.', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12, height: 1.45)),
-            ])),
-            const SizedBox(height: 14),
-            // Регулярность оценивается по всей доступной истории, а не по выбранной неделе/месяцу:
-            // иначе порог в 7 ночей недостижим для большинства недельных срезов.
-            MorningTagsSummaryCard(reportsFuture: _morningReports,
-              currentIds: current.sessions.where((s) => !s.isOpen).map((s) => s.id).toList(),
-              previousIds: previous.sessions.where((s) => !s.isOpen).map((s) => s.id).toList()),
-            const SizedBox(height: 14),
-            _RegularityCard(sessions: all, database: widget.database),
-            const SizedBox(height: 10),
-            TagSleepComparisonCard(
-              database: widget.database,
-              sessions: all,
-              start: start,
-              endExclusive: SleepAnalytics.nextPeriodStart(start, _period),
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => TagSleepTrendsScreen(database: widget.database),
-                )),
-                icon: const Icon(Icons.show_chart_rounded),
-                label: const Text('Динамика закономерностей'),
-              ),
-            ),
-            const SizedBox(height: 14),
-            ScreenTimeAnalysisCard(database: widget.database, sessions: current.sessions, periodLabel: _periodTitle(start)),
-            const SizedBox(height: 14),
-            IndividualSleepNeedCard(database: widget.database),
-            const SizedBox(height: 14),
-            DaytimeSleepCard(database: widget.database, sessions: current.sessions),
-            const SizedBox(height: 14),
-            ActivitySummaryCard(database: widget.database),
-            const SizedBox(height: 14),
-            ActivityAnalysisCard(database: widget.database, sessions: current.sessions),
-            const SizedBox(height: 14),
-            WeatherAnalysisCard(database: widget.database, sessions: current.sessions),
-            const SizedBox(height: 14),
-            _ClimateSummary(database: widget.database),
-            const SizedBox(height: 14),
-            AudioEventAnalysisCard(
-              database: widget.database,
-              currentSessions: current.sessions,
-              previousSessions: previous.sessions,
-            ),
-            const SizedBox(height: 12),
-            const Text('Подробные физиологические измерения и сравнение периодов доступны в разделе «Моё здоровье». Фазы сна и показатели отдельной ночи — в карточке этой ночи.', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 12, height: 1.45)),
+            AnalysisOverviewMetrics(
+              duration:current.averageDurationMinutes==null?'—':_duration(current.averageDurationMinutes),
+              durationDetail:'${current.completed} завершённых ${_nightWord(current.completed)}',
+              rating:current.averageRating==null?'—':'${current.averageRating!.toStringAsFixed(1)} / 5',
+              ratingDetail:current.rated==0?'Нет оценок':'${current.rated} ${_ratingWord(current.rated)}',
+              onTap:()=>_openSection(context,comparison)),
+            const SizedBox(height:10),
+            SectionCard(padding:const EdgeInsets.fromLTRB(12,10,12,12),child:Column(
+              crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Row(children:[
+                  Expanded(child:Text(switch(_period) {
+                    AnalysisPeriod.week=>'Продолжительность по дням',
+                    AnalysisPeriod.month=>'Продолжительность по неделям',
+                    AnalysisPeriod.year=>'Продолжительность по месяцам',
+                  },style:const TextStyle(fontWeight:FontWeight.w600))),
+                  const AnalysisInfo(iconOnly:true,title:'Продолжительность',
+                    message:'Среднее по завершённым записям. Шкала 0–12 часов для сравнения периодов. Нажми на день, неделю или месяц для подробностей. Прочерк — нет данных, а не ноль.'),
+                ]),
+                _DurationChart(values:chart,period:_period,
+                  onTap:(index)=>_showChartDetails(context,all,start,previousStart,index)),
+              ])),
+            const SizedBox(height:16),
+            Text('Подробный анализ',style:Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height:8),
+            AnalysisSectionMenu(items:sections,onOpen:(item)=>_openSection(context,item)),
+            const AnalysisInfo(title:'Где посмотреть другие показатели',
+              message:'Подробные физиологические измерения и сравнение периодов доступны в разделе «Моё здоровье». Фазы сна и показатели отдельной ночи — в карточке этой ночи.'),
           ],
         ],
       );
@@ -491,22 +466,34 @@ class _DurationChart extends StatelessWidget {
       AnalysisPeriod.month => List.generate(5, (i) => '${i + 1} нед.'),
       AnalysisPeriod.year => const ['Ян', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'],
     };
-    const maxValue = 720.0; // Единая шкала 0–12 часов для сопоставимости периодов.
-    return Row(crossAxisAlignment: CrossAxisAlignment.end, children: List.generate(values.length, (i) {
-      final value = values[i];
-      final height = value == null ? 0.0 : (value / maxValue * 104).clamp(0.0, 104.0).toDouble();
-      return Expanded(child: InkWell(onTap: () => onTap(i), borderRadius: BorderRadius.circular(10), child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-        if (value != null) Text('${(value / 60).toStringAsFixed(1).replaceAll('.', ',')} ч', style: const TextStyle(fontSize: 9, color: AppTheme.chromeMuted)),
-        const SizedBox(height: 5),
-        Container(height: 108, alignment: Alignment.bottomCenter, child: Container(
-          height: height,
-          width: 18,
-          decoration: BoxDecoration(color: value == null ? AppTheme.surfaceLight : AppTheme.teal, borderRadius: BorderRadius.circular(7)),
-        )),
-        const SizedBox(height: 8),
-        Text(labels[i], style: const TextStyle(fontSize: 10, color: AppTheme.chromeMuted)),
-      ])));
-    }));
+    const maxValue=720.0;
+    final palette=WeatherGlassPalette.of(context);
+    return LayoutBuilder(builder:(context,constraints) {
+      final scale=MediaQuery.textScalerOf(context).scale(10)/10;
+      final minWidth=values.length*(values.length>7?32.0:38.0)*scale.clamp(1.0,2.0);
+      final width=constraints.maxWidth>minWidth?constraints.maxWidth:minWidth;
+      return SingleChildScrollView(scrollDirection:Axis.horizontal,child:SizedBox(width:width.toDouble(),
+        child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:[
+          for(var i=0;i<values.length;i++) Expanded(child:Semantics(button:true,
+            label:'${labels[i]}: ${values[i]==null?'Нет данных':_duration(values[i])}',
+            child:InkWell(onTap:()=>onTap(i),borderRadius:BorderRadius.circular(8),
+              child:Column(mainAxisSize:MainAxisSize.min,children:[
+                Text(values[i]==null?'—':values[i]!<60?'${values[i]!.round()} м':
+                  '${(values[i]!/60).toStringAsFixed(1).replaceAll('.',',')} ч',
+                  maxLines:1,style:TextStyle(fontSize:9,color:palette.muted)),
+                const SizedBox(height:4),
+                SizedBox(height:72,child:Stack(alignment:Alignment.bottomCenter,children:[
+                  Align(alignment:Alignment.center,child:Divider(height:1,color:palette.border.withValues(alpha:.12))),
+                  if(values[i]!=null) Container(
+                    height:(values[i]!/maxValue*70).clamp(values[i]!>0?2.0:0.0,70.0).toDouble(),
+                    width:12,decoration:BoxDecoration(color:AppTheme.teal,borderRadius:BorderRadius.circular(6))),
+                ])),
+                Divider(height:1,color:palette.border.withValues(alpha:.25)),
+                const SizedBox(height:5),
+                Text(labels[i],style:TextStyle(fontSize:10,color:palette.muted)),
+              ])))),
+        ])));
+    });
   }
 }
 
@@ -611,8 +598,7 @@ class _RegularityCard extends StatelessWidget {
       children: [
         const Text('Регулярность режима сна', style: TextStyle(fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
-        const Text('Расчёт по всей доступной истории, независимо от выбранной недели или месяца.',
-          style: TextStyle(color: AppTheme.chromeMuted, fontSize: 11, height: 1.35)),
+        const Text('Вся доступная история',style:TextStyle(fontSize:12,color:AppTheme.chromeMuted)),
         const SizedBox(height: 7),
         Text('Фактические ночи: ${result.nights.length} · исключено неполных или изменённых записей: ${result.excludedCount}',
           style: const TextStyle(color: AppTheme.chromeMuted, fontSize: 12)),
@@ -646,10 +632,8 @@ class _RegularityCard extends StatelessWidget {
           )),
         ],
         const SizedBox(height: 8),
-        const Text(
-          'Типичное время рассчитывается по медиане, разброс — по медианному абсолютному отклонению. Используются только завершённые фактические интервалы; ручные, изменённые и неполные записи не включаются в статистику. Время суток учитывает переход через полночь. При смене часового пояса историческое локальное время может быть ограничено текущими данными устройства.',
-          style: TextStyle(color: AppTheme.chromeMuted, fontSize: 11, height: 1.4),
-        ),
+        const AnalysisInfo(title:'Как рассчитана регулярность',
+          message:'Расчёт по всей доступной истории, независимо от выбранной недели или месяца. Типичное время рассчитывается по медиане, разброс — по медианному абсолютному отклонению. Используются только завершённые фактические интервалы; ручные, изменённые и неполные записи не включаются в статистику. Время суток учитывает переход через полночь. При смене часового пояса историческое локальное время может быть ограничено текущими данными устройства.'),
       ],
     ));
   }

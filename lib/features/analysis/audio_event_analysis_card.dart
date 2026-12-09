@@ -1,3 +1,4 @@
+import 'analysis_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -159,7 +160,7 @@ class _AudioEventAnalysisCardState extends State<AudioEventAnalysisCard> {
               ],
             ),
           const SizedBox(height: 8),
-          const Text('Длительность рассчитывается по метаданным зарегистрированных коротких сегментов, а не по общему времени работы микрофона. Сами аудиофайлы хранятся 7 дней; статистика событий остаётся в истории. Категории берутся из фактических меток классификатора.', style: TextStyle(color: AppTheme.chromeMuted, fontSize: 11, height: 1.4)),
+          const AnalysisInfo(title:'Как учитываются звуковые события',message:'Длительность рассчитывается по метаданным зарегистрированных коротких сегментов, а не по общему времени работы микрофона. Сами аудиофайлы хранятся 7 дней; статистика событий остаётся в истории. Категории берутся из фактических меток классификатора.'),
         ],
       ));
     },
