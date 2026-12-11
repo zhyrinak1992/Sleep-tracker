@@ -146,7 +146,8 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
                 icon: const Icon(Icons.keyboard_arrow_down_rounded,color:Color(0xFFFFE0B4),size:28),
                 tooltip:'Свернуть ночной экран'),
               Expanded(child: Text('Ночное наблюдение',textAlign:TextAlign.center,
-                style:Theme.of(context).textTheme.titleLarge?.copyWith(color:const Color(0xFFFFF3DF),fontSize:23))),
+                style:Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color:const Color(0xFFFFF3DF), fontSize:22, fontWeight:FontWeight.w500))),
               const SizedBox(width:48),
             ])),.19,.55),
           Expanded(

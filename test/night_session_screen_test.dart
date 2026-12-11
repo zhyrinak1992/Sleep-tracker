@@ -64,17 +64,22 @@ void main() {
     );
     await tester.pump();
 
-    final panel = find.byKey(const ValueKey('night-observation-panel'));
+    final panel = find.byKey(
+      const ValueKey('night-observation-panel'),
+      skipOffstage: false,
+    );
     final timer = find.byKey(const ValueKey('night-free-timer'));
     final finish = find.byKey(const ValueKey('night-finish-button'));
     final finishPosition = tester.getCenter(finish);
     expect(finish.hitTestable(), findsOneWidget);
-    expect(find.byType(SleepGlowPanel), findsOneWidget);
+    expect(find.byType(SleepGlowPanel, skipOffstage: false), findsOneWidget);
     expect(find.descendant(of: panel, matching: timer), findsNothing);
     expect(
       tester.getBottomLeft(timer).dy,
       lessThan(tester.getTopLeft(panel).dy),
     );
+    await tester.ensureVisible(panel);
+    await tester.pump();
     expect(
       find.descendant(of: panel, matching: find.text('1 мин 12 с')),
       findsOneWidget,
@@ -85,8 +90,9 @@ void main() {
     service.observing.value = true;
     await tester.pump();
     expect(find.text('Аудионаблюдение активно'), findsOneWidget);
-    final pause = find.text('Пауза аудио');
+    final pause = find.text('Пауза аудио', skipOffstage: false);
     await tester.ensureVisible(pause);
+    await tester.pump();
     expect(pause.hitTestable(), findsOneWidget);
     expect(tester.getCenter(finish), finishPosition);
 
@@ -99,7 +105,11 @@ void main() {
     await tester.tap(finish);
     await tester.pumpAndSettle();
     expect(find.text('Завершить эту ночь?'), findsOneWidget);
-    await tester.tap(find.text('Продолжить ночь'));
+    final continueNight = find.text('Продолжить ночь', skipOffstage: false);
+    await tester.ensureVisible(continueNight);
+    await tester.pump();
+    expect(continueNight.hitTestable(), findsOneWidget);
+    await tester.tap(continueNight);
     await tester.pumpAndSettle();
     expect(finish.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
