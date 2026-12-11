@@ -149,74 +149,284 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
                 style:Theme.of(context).textTheme.titleLarge?.copyWith(color:const Color(0xFFFFF3DF),fontSize:23))),
               const SizedBox(width:48),
             ])),.19,.55),
-          Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(20, 2, 20, 14),children: [
-            _reveal(const BedtimeOrb.decorative(),.00,.55,orb:true),
-            _reveal(SleepGlowPanel(child: Column(children: [
-              const Text('ВРЕМЯ НАБЛЮДЕНИЯ',style:TextStyle(letterSpacing:2,fontSize:11,color:Color(0xFFFFE0BD))),
-              const SizedBox(height:6),
-              FittedBox(fit:BoxFit.scaleDown,child:Text(_elapsed(elapsed),style:const TextStyle(
-                fontSize:42,fontWeight:FontWeight.w300,letterSpacing:2,color:Color(0xFFFFF0D8)))),
-              const SizedBox(height:5),
-              const Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-                Icon(Icons.circle,color:AppTheme.teal,size:8),SizedBox(width:7),
-                Flexible(child:Text('Ночная сессия продолжается',style:TextStyle(color:AppTheme.teal,fontSize:12))),
-              ]),
-              const Divider(color:Color(0x44FFE0BD),height:20),
-              Row(children:[
-                Expanded(child:_NightMetric(icon:Icons.access_time,label:'Начало',value:DateFormat('HH:mm').format(widget.session.startedAt))),
-                Expanded(child:_NightMetric(icon:Icons.graphic_eq,label:'События',value:'$_eventCount')),
-              ]),
-              const Divider(color:Color(0x33FFE0BD),height:18),
-              Row(children:[
-                Expanded(child:_NightMetric(icon:Icons.hourglass_bottom,label:'Длительность фрагментов',value:_audioDuration())),
-                Expanded(child:_NightMetric(icon:Icons.calendar_today_outlined,label:'Дата',value:DateFormat('d MMM','ru').format(widget.session.startedAt))),
-              ]),
-            ])),.32,.82),
-            const SizedBox(height:12),
-            _reveal(ValueListenableBuilder<bool>(valueListenable:AudioObservationService.instance.observing,
-              builder:(context,observing,_)=>ValueListenableBuilder<bool>(
-                valueListenable:AudioObservationService.instance.paused,
-                builder:(context,paused,_)=>SleepGlowPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                  Row(children:[
-                    Icon(observing&&!paused?Icons.graphic_eq_rounded:Icons.mic_off_rounded,color:const Color(0xFFFFD99D)),
-                    const SizedBox(width:9),
-                    Expanded(child:Text(!observing?'Аудио не активно':paused?'Аудио на паузе':'Аудионаблюдение активно',
-                      style:const TextStyle(fontWeight:FontWeight.w600,color:Color(0xFFFFEAD4)))),
-                  ]),
-                  const SizedBox(height:7),
-                  const Text('Сохраняются отдельные звуковые события. Тихие промежутки не записываются.',
-                    style:TextStyle(color:Color(0xFFFFE5D2),fontSize:12,height:1.35)),
-                  if(observing)...[
-                    const SizedBox(height:12),
-                    SizedBox(width:double.infinity,child:SleepGlowButton(onPressed:_finishing?null:()=>_pause(paused),
-                      icon:paused?Icons.play_arrow_rounded:Icons.pause_rounded,label:paused?'Возобновить аудио':'Пауза аудио')),
-                  ],
-                ])),
-              )),.48,.93),
-          ])),
-          // Fixed in the safe area: never cropped or dependent on scroll position.
-          _reveal(Padding(padding:const EdgeInsets.fromLTRB(20,6,20,10),child:SizedBox(width:double.infinity,
-            child:SleepGlowButton(key:const ValueKey('night-finish-button'),primary:false,
-              onPressed:_finishing?null:_finish,icon:Icons.flag_outlined,label:_finishing?'Сохраняем ночь…':'Завершить'))),.55,1),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 2, 20, 14),
+              children: [
+                _reveal(const BedtimeOrb.decorative(), .00, .55, orb: true),
+                _reveal(
+                  Column(
+                    key: const ValueKey('night-free-timer'),
+                    children: [
+                      const Text(
+                        'ВРЕМЯ НАБЛЮДЕНИЯ',
+                        style: TextStyle(
+                          letterSpacing: 1.6,
+                          fontSize: 11,
+                          color: Color(0xFFFFE0BD),
+                        ),
+                      ),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          _elapsed(elapsed),
+                          style: const TextStyle(
+                            fontSize: 42,
+                            fontWeight: FontWeight.w300,
+                            letterSpacing: 2,
+                            color: Color(0xFFFFF0D8),
+                          ),
+                        ),
+                      ),
+                      const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.circle, color: AppTheme.teal, size: 7),
+                          SizedBox(width: 7),
+                          Flexible(
+                            child: Text(
+                              'Ночная сессия продолжается',
+                              style: TextStyle(
+                                color: AppTheme.teal,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  .24,
+                  .72,
+                ),
+                const SizedBox(height: 20),
+                _reveal(
+                  SleepGlowPanel(
+                    key: const ValueKey('night-observation-panel'),
+                    padding: const EdgeInsets.fromLTRB(15, 14, 15, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: _NightMetric(
+                                icon: Icons.access_time,
+                                label: 'Начало',
+                                value: DateFormat('HH:mm')
+                                    .format(widget.session.startedAt),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _NightMetric(
+                                icon: Icons.graphic_eq,
+                                label: 'События',
+                                value: '$_eventCount',
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: _NightMetric(
+                                icon: Icons.hourglass_bottom,
+                                label: 'Длительность фрагментов',
+                                value: _audioDuration(),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _NightMetric(
+                                icon: Icons.calendar_today_outlined,
+                                label: 'Дата',
+                                value: DateFormat('d MMM', 'ru')
+                                    .format(widget.session.startedAt),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Divider(color: Color(0x2EFFE0BD), height: 24),
+                        ValueListenableBuilder<bool>(
+                          valueListenable:
+                              AudioObservationService.instance.observing,
+                          builder: (context, observing, _) =>
+                              ValueListenableBuilder<bool>(
+                            valueListenable:
+                                AudioObservationService.instance.paused,
+                            builder: (context, paused, _) => Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      observing && !paused
+                                          ? Icons.graphic_eq_rounded
+                                          : Icons.mic_off_rounded,
+                                      size: 18,
+                                      color: const Color(0xFFFFD99D),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        !observing
+                                            ? 'Аудио не активно'
+                                            : paused
+                                                ? 'Аудио на паузе'
+                                                : 'Аудионаблюдение активно',
+                                        style: const TextStyle(
+                                          color: Color(0xFFFFEAD4),
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 5),
+                                const Text(
+                                  'Сохраняются отдельные звуковые события. '
+                                  'Тихие промежутки не записываются.',
+                                  style: TextStyle(
+                                    color: Color(0xFFFFE5D2),
+                                    fontSize: 12,
+                                    height: 1.35,
+                                  ),
+                                ),
+                                if (observing)
+                                  Align(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: _NightAction(
+                                      onPressed: _finishing
+                                          ? null
+                                          : () => _pause(paused),
+                                      icon: paused
+                                          ? Icons.play_arrow_rounded
+                                          : Icons.pause_rounded,
+                                      label: paused
+                                          ? 'Возобновить аудио'
+                                          : 'Пауза аудио',
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  .40,
+                  .90,
+                ),
+              ],
+            ),
+          ),
+          // Fixed in the safe area, independent of the scroll position.
+          _reveal(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: SizedBox(
+                width: double.infinity,
+                child: _NightAction(
+                  key: const ValueKey('night-finish-button'),
+                  outlined: true,
+                  onPressed: _finishing ? null : _finish,
+                  icon: Icons.flag_outlined,
+                  label: _finishing ? 'Сохраняем ночь…' : 'Завершить',
+                ),
+              ),
+            ),
+            .55,
+            1,
+          ),
         ])),
       ]),
     );
   }
 }
 
-class _NightMetric extends StatelessWidget {
-  const _NightMetric({required this.icon,required this.label,required this.value});
+class _NightAction extends StatelessWidget {
+  const _NightAction({
+    super.key,
+    required this.onPressed,
+    required this.icon,
+    required this.label,
+    this.outlined = false,
+  });
+
+  final VoidCallback? onPressed;
   final IconData icon;
-  final String label,value;
+  final String label;
+  final bool outlined;
+
   @override
-  Widget build(BuildContext context)=>Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
-    Icon(icon,size:19,color:const Color(0xFFFFD99D)),const SizedBox(width:7),
-    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text(label,style:const TextStyle(color:Color(0xFFFFE5D2),fontSize:11)),
-      const SizedBox(height:3),
-      Text(value,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600,color:Color(0xFFFFF1DF))),
-    ])),
-  ]);
+  Widget build(BuildContext context) => TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          foregroundColor: const Color(0xFFFFE4BE),
+          disabledForegroundColor: const Color(0x70FFE4BE),
+          backgroundColor: outlined ? const Color(0x73211928) : null,
+          side: outlined ? const BorderSide(color: Color(0x45FFE0BD)) : null,
+          shape: const StadiumBorder(),
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          textStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18),
+            const SizedBox(width: 7),
+            Flexible(child: Text(label, textAlign: TextAlign.center)),
+          ],
+        ),
+      );
+}
+
+class _NightMetric extends StatelessWidget {
+  const _NightMetric({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label, value;
+  @override
+  Widget build(BuildContext context) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: const Color(0xFFFFD99D)),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: Color(0xFFFFE5D2),
+                    fontSize: 11,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFFFFF1DF),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
 }
 
 class HomeScreen extends StatefulWidget {
