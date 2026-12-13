@@ -80,12 +80,20 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const ValueKey('night-elapsed-value'))).style!.fontSize, 28);
     expect(tester.widget<Text>(find.byKey(const ValueKey('night-elapsed-value'))).style!.fontWeight, FontWeight.w300);
     expect(find.descendant(of: panel, matching: timer), findsNothing);
-    await tester.ensureVisible(timer);
-    await tester.pump();
-    expect(
-      tester.getBottomLeft(timer).dy,
-      lessThanOrEqualTo(tester.getTopLeft(panel).dy + 0.5),
-    );
+    // With large accessibility text the hero can scroll. Verify each
+    // essential timer element can actually be brought inside its viewport.
+    final hero = find.byKey(const ValueKey('night-hero-scroll'));
+    final digits = find.byKey(const ValueKey('night-elapsed-value'));
+    final status = find.text('Ночная сессия продолжается');
+    for (final element in [digits, status]) {
+      await tester.ensureVisible(element);
+      await tester.pump();
+      expect(element.hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(element).dy,
+        greaterThanOrEqualTo(tester.getTopLeft(hero).dy - 1));
+      expect(tester.getBottomLeft(element).dy,
+        lessThanOrEqualTo(tester.getBottomLeft(hero).dy + 1));
+    }
     final duration = find.text('1 мин 12 с', skipOffstage: false);
     await tester.ensureVisible(duration);
     await tester.pump();

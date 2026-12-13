@@ -156,9 +156,15 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
             ]),
           ), .19, .55),
           Expanded(child: LayoutBuilder(builder: (context, viewport) {
+            // Reserve enough height for the timer on compact screens and
+            // large text. The panel scrolls instead of crowding the hero.
+            final compact = viewport.maxHeight < 640 ||
+                MediaQuery.textScalerOf(context).scale(12) > 14;
+            final panelFraction = compact ? .50 : .68;
             return Column(children: [
               Expanded(child: LayoutBuilder(builder: (context, hero) {
                 return SingleChildScrollView(
+                  key: const ValueKey('night-hero-scroll'),
                   primary: false,
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: ConstrainedBox(
@@ -200,7 +206,7 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
               })),
               _reveal(
                 ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: viewport.maxHeight * .68),
+                  constraints: BoxConstraints(maxHeight: viewport.maxHeight * panelFraction),
                   child: _NightGlass(
                     key: const ValueKey('night-observation-panel'),
                     child: SafeArea(
