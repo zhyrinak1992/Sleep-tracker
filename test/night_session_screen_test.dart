@@ -24,7 +24,7 @@ class _NightDatabase implements SleepDatabase {
 void main() {
   setUpAll(() => initializeDateFormatting('ru'));
 
-  testWidgets('one night panel fits at narrow width and large text', (
+  testWidgets('bottom lavender panel and fixed finish fit at narrow width and large text', (
     tester,
   ) async {
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -72,19 +72,29 @@ void main() {
     final finish = find.byKey(const ValueKey('night-finish-button'));
     final finishPosition = tester.getCenter(finish);
     expect(finish.hitTestable(), findsOneWidget);
-    expect(find.byType(SleepGlowPanel, skipOffstage: false), findsOneWidget);
+    expect(find.byType(SleepGlowPanel, skipOffstage: false), findsNothing);
+    expect(find.descendant(of: panel, matching: finish), findsOneWidget);
+    final glass = tester.widget<DecoratedBox>(find.byKey(const ValueKey('night-lavender-glass')));
+    final decoration = glass.decoration as BoxDecoration;
+    expect((decoration.gradient! as LinearGradient).colors.every((c) => c.a < .55), isTrue);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('night-elapsed-value'))).style!.fontSize, 28);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('night-elapsed-value'))).style!.fontWeight, FontWeight.w300);
     expect(find.descendant(of: panel, matching: timer), findsNothing);
     expect(
       tester.getBottomLeft(timer).dy,
       lessThan(tester.getTopLeft(panel).dy),
     );
-    await tester.ensureVisible(panel);
+    final duration = find.text('1 мин 12 с', skipOffstage: false);
+    await tester.ensureVisible(duration);
     await tester.pump();
     expect(
       find.descendant(of: panel, matching: find.text('1 мин 12 с')),
       findsOneWidget,
     );
-    expect(find.text('Аудио не активно'), findsOneWidget);
+    final inactive = find.text('Аудио не активно', skipOffstage: false);
+    await tester.ensureVisible(inactive);
+    await tester.pump();
+    expect(inactive.hitTestable(), findsOneWidget);
     expect(find.text('Пауза аудио'), findsNothing);
 
     service.observing.value = true;
@@ -98,8 +108,11 @@ void main() {
 
     service.paused.value = true;
     await tester.pump();
-    expect(find.text('Аудио на паузе'), findsOneWidget);
-    expect(find.text('Возобновить аудио'), findsOneWidget);
+    expect(find.text('Аудио на паузе', skipOffstage: false), findsOneWidget);
+    final resume = find.text('Возобновить аудио', skipOffstage: false);
+    await tester.ensureVisible(resume);
+    await tester.pump();
+    expect(resume.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.tap(finish);
@@ -114,6 +127,49 @@ void main() {
     expect(finish.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('standard iPhone layout anchors the panel to the bottom', (tester) async {
+    const channel = MethodChannel('com.llfbandit.record/messages');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final service = AudioObservationService.instance;
+    service.observing.value = true;
+    service.paused.value = false;
+    addTearDown(() {
+      service.observing.value = false;
+      service.paused.value = false;
+    });
+    await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: child!,
+      ),
+      home: NightSessionScreen(
+        database: _NightDatabase(),
+        session: SleepSession(id: 'standard-layout', startedAt: DateTime(2026, 12, 13)),
+        animateEntrance: false,
+      ),
+    ));
+    await tester.pump();
+    final panel = find.byKey(const ValueKey('night-observation-panel'));
+    final finish = find.byKey(const ValueKey('night-finish-button'));
+    final timer = find.byKey(const ValueKey('night-elapsed-value'));
+    expect(tester.getBottomLeft(panel).dy, closeTo(844, 1));
+    expect(tester.getSize(panel).width, closeTo(390, 1));
+    expect(tester.getTopLeft(panel).dy, greaterThan(420));
+    expect(tester.getBottomLeft(timer).dy, lessThan(tester.getTopLeft(panel).dy));
+    expect(tester.widget<Text>(timer).style!.color, const Color(0xFFE6D1FF));
+    expect(find.descendant(of: panel, matching: finish), findsOneWidget);
+    expect(finish.hitTestable(), findsOneWidget);
+    expect(find.text('Пауза аудио').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }
