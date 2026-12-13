@@ -159,6 +159,7 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
             return Column(children: [
               Expanded(child: LayoutBuilder(builder: (context, hero) {
                 return SingleChildScrollView(
+                  primary: false,
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minHeight: hero.maxHeight),
@@ -208,6 +209,7 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         Flexible(child: SingleChildScrollView(
                           key: const ValueKey('night-panel-scroll'),
+                          primary: false,
                           child: Column(children: [
                             LayoutBuilder(builder: (context, metrics) {
                               final items = <Widget>[

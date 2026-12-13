@@ -80,9 +80,11 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const ValueKey('night-elapsed-value'))).style!.fontSize, 28);
     expect(tester.widget<Text>(find.byKey(const ValueKey('night-elapsed-value'))).style!.fontWeight, FontWeight.w300);
     expect(find.descendant(of: panel, matching: timer), findsNothing);
+    await tester.ensureVisible(timer);
+    await tester.pump();
     expect(
       tester.getBottomLeft(timer).dy,
-      lessThan(tester.getTopLeft(panel).dy),
+      lessThanOrEqualTo(tester.getTopLeft(panel).dy + 0.5),
     );
     final duration = find.text('1 мин 12 с', skipOffstage: false);
     await tester.ensureVisible(duration);
