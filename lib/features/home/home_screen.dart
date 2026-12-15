@@ -352,7 +352,7 @@ class _LunarDial extends StatelessWidget {
       child: CustomPaint(
         painter: const _LunarDialPainter(),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: diameter * .15, vertical: 15),
+          padding: EdgeInsets.symmetric(horizontal: diameter * .15, vertical: diameter * .11),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             const Flexible(
               flex: 3,
@@ -364,14 +364,17 @@ class _LunarDial extends StatelessWidget {
             Text('Время наблюдения', textAlign: TextAlign.center,
               style: _NightLook.text(11, muted: true)),
             const SizedBox(height: 2),
-            FittedBox(fit: BoxFit.scaleDown,
+            // The lower chord of a circle is narrower than its diameter.
+            // Reserve this width even for long sessions and wide font glyphs.
+            SizedBox(width: diameter * .48, child: FittedBox(
+              fit: BoxFit.scaleDown,
               child: Text(elapsed,
                 key: const ValueKey('night-elapsed-value'),
                 style: _NightLook.text(19, weight: FontWeight.w300).copyWith(
                   color: _NightLook.gold,
                   letterSpacing: 1.1,
                   fontFeatures: const [FontFeature.tabularFigures()],
-                ))),
+                )))),
           ]),
         ),
       ),
