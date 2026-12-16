@@ -78,6 +78,13 @@ void main() {
       }
       expect(tester.widget<Text>(digits).style!.fontSize, 19);
       expect(tester.widget<Text>(digits).style!.fontWeight, FontWeight.w300);
+      expect(tester.widget<Text>(digits).style!.fontFamily, 'NotoSerifUi');
+      expect(tester.widget<Text>(find.text('Ночное наблюдение')).style!.fontFamily, 'NotoSerifUi');
+      expect(tester.widget<Text>(find.text('Начало')).style!.fontWeight, FontWeight.w300);
+      expect(dialRect.width, greaterThan(260));
+      expect(dialRect.width, lessThanOrEqualTo(size.width - 40));
+      expect(find.descendant(of: pause, matching: find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.foregroundPainter != null)), findsOneWidget);
       expect(find.byType(SleepGlowPanel), findsNothing);
       expect(find.byKey(const ValueKey('night-lavender-glass')), findsNothing);
       expect(find.text('Ночная сессия продолжается').hitTestable(), findsOneWidget);

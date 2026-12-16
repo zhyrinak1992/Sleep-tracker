@@ -172,12 +172,12 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: viewport.maxHeight),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     const _NightStarDivider(width: 124),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     _reveal(_LunarDial(elapsed: _elapsed(elapsed)), .00, .65, orb: true),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 18),
                     _reveal(Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       const Icon(Icons.circle, color: _NightLook.ink, size: 6),
                       const SizedBox(width: 7),
@@ -185,7 +185,7 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
                         textAlign: TextAlign.center,
                         style: _NightLook.text(12, muted: true))),
                     ]), .24, .72),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 20),
                     _reveal(LayoutBuilder(builder: (context, metrics) {
                       final items = <Widget>[
                         _NightMetric(icon: Icons.access_time_rounded,
@@ -220,9 +220,9 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
                         line(items.sublist(2)),
                       ]);
                     }), .36, .86),
-                    const SizedBox(height: 13),
+                    const SizedBox(height: 18),
                     const _NightStarDivider(width: 220),
-                    const SizedBox(height: 13),
+                    const SizedBox(height: 18),
                     _reveal(ValueListenableBuilder<bool>(
                       valueListenable: AudioObservationService.instance.observing,
                       builder: (context, observing, _) =>
@@ -238,9 +238,10 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
                                     Color(0x18FFD99D), Color(0x00FFD99D),
                                   ]),
                                 ),
-                                child: Icon(observing && !paused
-                                  ? Icons.graphic_eq_rounded : Icons.mic_off_rounded,
-                                  size: 27, color: _NightLook.gold),
+                                child: CustomPaint(painter: const _NightAudioHalo(),
+                                  child: Icon(observing && !paused
+                                    ? Icons.graphic_eq_rounded : Icons.mic_off_rounded,
+                                    size: 27, color: _NightLook.gold)),
                               ),
                               const SizedBox(width: 10),
                               Expanded(child: Column(
@@ -299,20 +300,21 @@ class _NightSessionScreenState extends State<NightSessionScreen> {
   }
 }
 
-/// Local styling only: preserve the selected global font family and the
-/// shared weather palette on all other screens.
+/// The approved serif treatment is local to this screen; global font
+/// settings and the shared weather palette are unchanged.
 class _NightLook {
   static const ink = Color(0xFFE6D1FF);
   static const mutedInk = Color(0xFFD8C3F7);
   static const gold = Color(0xFFFFD99D);
   static TextStyle text(double size, {
-    bool muted = false, FontWeight weight = FontWeight.w400,
+    bool muted = false, FontWeight weight = FontWeight.w300,
   }) => TextStyle(
     color: muted ? mutedInk : ink,
+    fontFamily: 'NotoSerifUi',
     fontSize: size,
     fontWeight: weight,
     height: 1.28,
-    shadows: const [Shadow(color: Color(0xE0120C30), blurRadius: 5, offset: Offset(0, 1))],
+    shadows: const [Shadow(color: Color(0xB0120C30), blurRadius: 3, offset: Offset(0, 1))],
   );
 }
 
@@ -343,8 +345,8 @@ class _LunarDial extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
     final scaler = MediaQuery.textScalerOf(context);
     // Expand the dial for accessibility, but never beyond the viewport.
-    final desired = box.maxWidth * .65 + (scaler.scale(12) - 12) * 5;
-    final diameter = desired.clamp(218.0, 280.0).toDouble()
+    final desired = box.maxWidth * .77 + (scaler.scale(12) - 12) * 5;
+    final diameter = desired.clamp(236.0, 310.0).toDouble()
         .clamp(0.0, box.maxWidth).toDouble();
     return Center(child: SizedBox.square(
       key: const ValueKey('night-lunar-dial'),
@@ -390,14 +392,28 @@ class _LunarDialPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
-    final r = size.shortestSide / 2 - 7;
+    final r = size.shortestSide / 2 - 12;
     const gold = _NightLook.gold;
-    final ring = Paint()..color = const Color(0x8AFFD99D)
-      ..style = PaintingStyle.stroke..strokeWidth = .75;
+    canvas.drawCircle(center, r, Paint()
+      ..color = const Color(0x68FFB84F)
+      ..style = PaintingStyle.stroke..strokeWidth = 5
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+    canvas.drawCircle(center, r, Paint()
+      ..color = const Color(0x66FFD99D)
+      ..style = PaintingStyle.stroke..strokeWidth = 2.4
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
+    final ring = Paint()..color = const Color(0xD4FFD99D)
+      ..style = PaintingStyle.stroke..strokeWidth = .95;
     canvas.drawCircle(center, r, ring);
-    canvas.drawArc(Rect.fromCircle(center: center, radius: r),
-      -1.35, .8, false, Paint()..color = gold
-      ..style = PaintingStyle.stroke..strokeWidth = 1.25);
+    final ringRect = Rect.fromCircle(center: center, radius: r);
+    for (final angle in [-2.7, -.95, .65]) {
+      canvas.drawArc(ringRect, angle, .38, false, Paint()
+        ..color = const Color(0xB0FFCA75)
+        ..style = PaintingStyle.stroke..strokeWidth = 3.2
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+      canvas.drawArc(ringRect, angle, .38, false, Paint()..color = const Color(0xFFFFE7B8)
+        ..style = PaintingStyle.stroke..strokeWidth = 1.15);
+    }
     for (var i = 0; i < 60; i++) {
       final angle = i * math.pi / 30 - math.pi / 2;
       if (i % 15 == 0) continue;
@@ -421,15 +437,33 @@ class _LunarDialPainter extends CustomPainter {
         ..strokeWidth = .5..style = PaintingStyle.stroke);
     }
     final spark = center + Offset(math.cos(-.55), math.sin(-.55)) * r;
-    canvas.drawCircle(spark, 7, Paint()
+    canvas.drawCircle(spark, 10, Paint()
       ..shader = const RadialGradient(colors: [
         Color(0xB0FFD99D), Color(0x00FFD99D),
-      ]).createShader(Rect.fromCircle(center: spark, radius: 7)));
+      ]).createShader(Rect.fromCircle(center: spark, radius: 10)));
     canvas.drawCircle(spark, 2.8, Paint()..color = const Color(0xFFFFE9C0));
   }
 
   @override
   bool shouldRepaint(covariant _LunarDialPainter oldDelegate) => false;
+}
+
+class _NightAudioHalo extends CustomPainter {
+  const _NightAudioHalo();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromCircle(center: size.center(Offset.zero), radius: size.shortestSide / 2 - 3);
+    final shader = const SweepGradient(startAngle: 0, endAngle: math.pi * 2,
+      colors: [Color(0x00FFD99D), Color(0x00FFD99D), Color(0xE0FFD99D), Color(0x00FFD99D)],
+      stops: [0, .45, .68, 1]).createShader(rect);
+    canvas.drawArc(rect, math.pi, math.pi * .78, false, Paint()
+      ..shader = shader..style = PaintingStyle.stroke..strokeWidth = 3
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    canvas.drawArc(rect, math.pi, math.pi * .78, false, Paint()
+      ..shader = shader..style = PaintingStyle.stroke..strokeWidth = .8);
+  }
+  @override
+  bool shouldRepaint(covariant _NightAudioHalo oldDelegate) => false;
 }
 
 class _NightAction extends StatelessWidget {
@@ -441,7 +475,9 @@ class _NightAction extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => TextButton(
+  Widget build(BuildContext context) => CustomPaint(
+    foregroundPainter: onPressed == null ? null : const _NightButtonGleam(),
+    child: TextButton(
     onPressed: onPressed,
     style: TextButton.styleFrom(
       foregroundColor: _NightLook.ink,
@@ -454,11 +490,38 @@ class _NightAction extends StatelessWidget {
       textStyle: _NightLook.text(13),
     ),
     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      Icon(icon, size: 17),
+      Icon(icon, size: 17, color: onPressed == null ? const Color(0x70D8C3F7) : _NightLook.gold),
       const SizedBox(width: 6),
-      Flexible(child: Text(label, textAlign: TextAlign.center)),
+      Flexible(child: Text(label, textAlign: TextAlign.center,
+        style: _NightLook.text(13).copyWith(color: onPressed == null
+          ? const Color(0x70D8C3F7) : _NightLook.ink))),
     ]),
-  );
+  ));
+}
+
+/// Static highlights at the middle of the stadium outline. No animation,
+/// extra gesture area or semantic element.
+class _NightButtonGleam extends CustomPainter {
+  const _NightButtonGleam();
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width < 48 || size.height < 12) return;
+    final x = size.width / 2;
+    final half = math.min(20.0, size.width * .15);
+    for (final y in [1.0, size.height - 1]) {
+      final rect = Rect.fromLTRB(x - half, y - 2, x + half, y + 2);
+      final shader = const LinearGradient(colors: [
+        Color(0x00FFD99D), Color(0xFFFFEDCC), Color(0x00FFD99D),
+      ]).createShader(rect);
+      canvas.drawLine(Offset(x - half, y), Offset(x + half, y), Paint()
+        ..shader = shader..strokeWidth = 3
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
+      canvas.drawLine(Offset(x - half, y), Offset(x + half, y), Paint()
+        ..shader = shader..strokeWidth = .9);
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _NightButtonGleam oldDelegate) => false;
 }
 
 class _NightMetric extends StatelessWidget {
